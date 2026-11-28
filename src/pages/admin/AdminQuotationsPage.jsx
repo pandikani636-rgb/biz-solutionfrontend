@@ -158,13 +158,24 @@ export const AdminQuotationsPage = () => {
   const fetchCustomerUploads = async () => {
     setUploadsLoading(true);
     try {
-      const res = await api.get('/user-uploads', {
-        params: {
-          limit: 50,
-          search: imageSearch.trim() || undefined,
-        },
-      });
-      if (res.data?.success) {
+      let res;
+      try {
+        res = await api.get('/user-uploads', {
+          params: {
+            limit: 50,
+            search: imageSearch.trim() || undefined,
+          },
+        });
+      } catch (e) {
+        res = await api.get('/user-uploads/admin', {
+          params: {
+            limit: 50,
+            search: imageSearch.trim() || undefined,
+          },
+        });
+      }
+
+      if (res?.data?.success) {
         setCustomerUploads(res.data.data || []);
       }
     } catch (err) {
@@ -188,6 +199,7 @@ export const AdminQuotationsPage = () => {
 
   useEffect(() => {
     fetchQuotations();
+    fetchCustomerUploads();
   }, [statusFilter, page]);
 
   useEffect(() => {
@@ -668,7 +680,7 @@ export const AdminQuotationsPage = () => {
           }`}
         >
           <ImageIcon className="w-4 h-4 text-amber-500" />
-          <span>CUSTOMER UPLOADED IMAGES</span>
+          <span>CUSTOMER UPLOADED IMAGES ({customerUploads.length})</span>
         </button>
       </div>
 
@@ -945,7 +957,7 @@ export const AdminQuotationsPage = () => {
           ) : customerUploads.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {customerUploads.map((up) => {
-                const imgUrl = getAssetUrl(up.imageUrl);
+                const imgUrl = getAssetUrl(up.imageUrl || up.url);
                 return (
                   <div
                     key={up._id}
