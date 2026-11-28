@@ -85,6 +85,7 @@ export const AppRoutes = () => {
         <Route element={<CustomerLayout />}>
           <Route path="/customer" element={<UserDashboardPage />} />
           <Route path="/customer/dashboard" element={<UserDashboardPage />} />
+          <Route path="/customer/quotations" element={<UserDashboardPage />} />
           <Route path="/customer/bookings" element={<MyBookingsPage />} />
           <Route path="/customer/bookings/:id" element={<BookingDetailPage />} />
           <Route path="/customer/ticket-bookings" element={<MyTicketBookingsPage />} />

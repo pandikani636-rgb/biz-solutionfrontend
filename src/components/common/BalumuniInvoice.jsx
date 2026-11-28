@@ -47,6 +47,36 @@ const numberToWords = (num) => {
 };
 
 /**
+ * Utility to load an image URL as Base64 Data URL for jsPDF embedding
+ */
+const loadImageBase64 = (url) => {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') return resolve(null);
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        resolve({
+          dataUrl: canvas.toDataURL('image/png'),
+          width: canvas.width,
+          height: canvas.height,
+        });
+      } catch (err) {
+        console.warn('Canvas export error:', err);
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+};
+
+/**
  * Pixel-Perfect Balumuni & Associates Quotation & Invoice Component
  * Matches user's exact Excel and Image Reference (media_1795703293848_0a3134c3.png)
  */
@@ -66,11 +96,28 @@ export const BalumuniInvoice = ({
   const isInvoiceMode = mode === 'invoice' || Boolean(doc.invoiceGenerated && mode !== 'quotation_only');
   const titleText = isInvoiceMode ? 'INVOICE' : 'QUOTATION';
 
-  // Format Sequential Quotation Number: QT-[Sequential Number]-[Month]-[Year]
-  const rawQuotationNumber = doc.quotationNumber || (doc.monthlySequence ? `${doc.monthlySequence}/${new Date().getMonth() + 1}/${String(new Date().getFullYear()).slice(-2)}` : '1/11/26');
-  const cleanNum = rawQuotationNumber.replace(/^ENQ\s*No:?\s*/i, '').replace(/^QT:?\s*/i, '').replace(/\//g, '-');
-  const formattedEnqNo = `QT-${cleanNum}`;
-  const invoiceNumber = doc.invoiceNumber || (isInvoiceMode ? `INV-${cleanNum}` : '');
+  // Format Sequential Enquiry Number in user's requested format: {nth Quotation}/{nth Month}/{2-digit Year}
+  // strictly matching user requirement: e.g. 1/11/26 or 1/10/26
+  const getEnquiryFormattedNumber = (d) => {
+    if (!d) return '1/11/26';
+    const createdAt = d.createdAt ? new Date(d.createdAt) : new Date();
+    const month = createdAt.getMonth() + 1;
+    const year = String(createdAt.getFullYear()).slice(-2);
+
+    if (d.monthlySequence) {
+      return `${d.monthlySequence}/${month}/${year}`;
+    }
+    const raw = d.quotationNumber || d.enquiryNumber || '';
+    const match = raw.match(/(\d+)[/-](\d+)[/-](\d+)/);
+    if (match) {
+      return `${match[1]}/${match[2]}/${match[3]}`;
+    }
+    return `1/${month}/${year}`;
+  };
+
+  const formattedEnquiryNo = getEnquiryFormattedNumber(doc);
+  const rawQuotationNumber = doc.quotationNumber || `QT-${formattedEnquiryNo.replace(/\//g, '-')}`;
+  const invoiceNumber = doc.invoiceNumber || (isInvoiceMode ? `INV-${formattedEnquiryNo.replace(/\//g, '-')}` : '');
 
   // Extract Customer / Party Info
   const customerName = doc.companyName || doc.name || doc.customer?.name || 'SADHURAGIRI COIL';
@@ -150,7 +197,7 @@ export const BalumuniInvoice = ({
   /**
    * High-Resolution jsPDF Download strictly matching Reference Image
    */
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
@@ -255,7 +302,7 @@ export const BalumuniInvoice = ({
       pdf.text(customerAddress, pageWidth / 2 + 4, startY + 14, { maxWidth: 85 });
       pdf.text(`Phone: ${customerPhone || 'N/A'}  |  GSTIN: ${customerGstin || 'Unregistered'}`, pageWidth / 2 + 4, startY + 22);
       pdf.setFont('helvetica', 'bold');
-      pdf.text(`Invoice No.: ${invoiceNumber || 'INV-001'}  |  Date: ${dateFormatted}`, pageWidth / 2 + 4, startY + 26);
+      pdf.text(`Invoice No.: ${invoiceNumber || 'INV-001'}  |  Enq No.: ${formattedEnquiryNo}  |  Date: ${dateFormatted}`, pageWidth / 2 + 4, startY + 26);
 
       startY += 28;
     } else {
@@ -276,14 +323,14 @@ export const BalumuniInvoice = ({
       if (customerPhone) pdf.text(`Phone: ${customerPhone}`, 14, startY + 20);
       if (customerGstin) pdf.text(`GSTIN: ${customerGstin}`, 14, startY + 24);
 
-      // Right Column: Meta details
+      // Right Column: Meta details strictly showing Enq No.: {seq}/{month}/{year}
       const rightX = pageWidth / 2 + 8;
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(7.5);
       pdf.text('Invoice No.:', rightX, startY + 5);
       pdf.text(`Date: ${dateFormatted}`, rightX + 45, startY + 5);
 
-      pdf.text(formattedEnqNo, rightX, startY + 10);
+      pdf.text(`Enq No.: ${formattedEnquiryNo}`, rightX, startY + 10);
       pdf.text(`Enq Dt: ${enqDateFormatted}`, rightX + 45, startY + 10);
 
       pdf.text(`Delivery: ${deliveryTerms}`, rightX, startY + 15);
@@ -440,13 +487,27 @@ export const BalumuniInvoice = ({
     pdf.text('IFS Code: FDRL0002557', sigX + 2, bottomY + 43);
     pdf.text('Branch: Srivilliputhur', sigX + 50, bottomY + 43);
 
+    // 8.5 Embed Official Partners & Delhivery Logistics Fleet Banner
+    try {
+      const bannerData = await loadImageBase64('/invoice-footer-banner.png');
+      if (bannerData) {
+        const bannerW = pageWidth - 20; // 190mm
+        const aspectRatio = bannerData.height / bannerData.width;
+        const bannerH = Math.min(28, bannerW * aspectRatio);
+        const bannerY = Math.min(252, Math.max(bottomY + 50, 222));
+        pdf.addImage(bannerData.dataUrl, 'PNG', 10, bannerY, bannerW, bannerH);
+      }
+    } catch (e) {
+      console.warn('Could not embed banner image in PDF:', e);
+    }
+
     // 9. Footer Computer Generated Notice
     pdf.setFont('helvetica', 'italic');
     pdf.setFontSize(7);
     pdf.setTextColor(80, 80, 80);
     pdf.text(`*This is Computer Generated ${titleText}`, pageWidth / 2, 282, { align: 'center' });
 
-    pdf.save(`${titleText}_${rawQuotationNumber.replace(/\//g, '-')}.pdf`);
+    pdf.save(`${titleText}_${formattedEnquiryNo.replace(/\//g, '-')}.pdf`);
   };
 
   return (
@@ -459,7 +520,7 @@ export const BalumuniInvoice = ({
             Official Balumuni &amp; Associates {titleText} Format
           </span>
           <span className="text-[11px] font-mono font-bold bg-white px-2 py-0.5 rounded border border-slate-300 text-primary">
-            {formattedEnqNo}
+            Enq No.: {formattedEnquiryNo}
           </span>
           {isInvoiceMode && invoiceNumber && (
             <span className="text-[11px] font-mono font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-300 text-emerald-900">
@@ -598,7 +659,7 @@ export const BalumuniInvoice = ({
                 <div className="pt-2 mt-2 border-t border-slate-300 grid grid-cols-2 text-[11px]">
                   <div><span className="font-bold">Invoice No.:</span> <span className="font-mono font-bold text-navy">{invoiceNumber || 'INV-001'}</span></div>
                   <div><span className="font-bold">Date:</span> {dateFormatted}</div>
-                  <div><span className="font-bold">Enq No.:</span> {rawQuotationNumber}</div>
+                  <div><span className="font-bold">Enq No.:</span> {formattedEnquiryNo}</div>
                   <div><span className="font-bold">Delivery:</span> {deliveryTerms}</div>
                 </div>
               </div>
@@ -625,7 +686,7 @@ export const BalumuniInvoice = ({
 
                 <div className="grid grid-cols-2 divide-x border-slate-900">
                   <div className="p-1.5 font-bold text-[#7D0038]">
-                    <span>{formattedEnqNo}</span>
+                    <span>Enq No.: {formattedEnquiryNo}</span>
                   </div>
                   <div className="p-1.5"><span className="font-bold">Enq Dt:</span> <span>{enqDateFormatted}</span></div>
                 </div>
@@ -859,10 +920,19 @@ export const BalumuniInvoice = ({
         </div>
 
         {/* Tamil Tagline at the Bottom */}
-        <div className="border-2 border-slate-900 bg-gradient-to-r from-amber-50 via-white to-amber-50 py-2.5 px-4 text-center">
+        <div className="border-x-2 border-b-2 border-slate-900 bg-gradient-to-r from-amber-50 via-white to-amber-50 py-2.5 px-4 text-center">
           <p className="text-base sm:text-lg font-black text-[#7D0038] tracking-wide font-sans">
             உங்கள் நம்பிக்கையில் எங்கள் பயணம்!
           </p>
+        </div>
+
+        {/* Official Footer Banner with Partners & Delhivery Logistics Fleet matching Reference */}
+        <div className="border-x-2 border-b-2 border-slate-900 bg-white p-2 flex items-center justify-center">
+          <img
+            src="/invoice-footer-banner.png"
+            alt="Balumuni Official Services & Delhivery Fleet"
+            className="w-full max-h-44 object-contain mx-auto"
+          />
         </div>
 
       </div>

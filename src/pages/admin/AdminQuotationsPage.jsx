@@ -196,7 +196,6 @@ export const AdminQuotationsPage = () => {
     }
   }, [activeTab]);
 
-  // Format Sequential Quotation Number (Requirement 5 & 6)
   // Format Sequential Quotation Number: QT-[Sequential Number]-[Month]-[Year]
   const formatQuotationNumber = (q) => {
     if (!q) return 'QT-1-11-26';
@@ -212,6 +211,19 @@ export const AdminQuotationsPage = () => {
     const month = d.getMonth() + 1;
     const year = String(d.getFullYear()).slice(-2);
     return `QT-${seq}-${month}-${year}`;
+  };
+
+  // Format Enquiry Number strictly as: {seq}/{month}/{year} (e.g. 1/11/26)
+  const formatEnquiryNumber = (q) => {
+    if (!q) return '1/11/26';
+    const d = q.createdAt ? new Date(q.createdAt) : new Date();
+    const month = d.getMonth() + 1;
+    const year = String(d.getFullYear()).slice(-2);
+    if (q.monthlySequence) return `${q.monthlySequence}/${month}/${year}`;
+    const raw = q.quotationNumber || q.enquiryNumber || '';
+    const match = raw.match(/(\d+)[/-](\d+)[/-](\d+)/);
+    if (match) return `${match[1]}/${match[2]}/${match[3]}`;
+    return `1/${month}/${year}`;
   };
 
   // Open BalumuniInvoice Viewer Modal
@@ -743,6 +755,9 @@ export const AdminQuotationsPage = () => {
                           <td className="py-3.5 px-4 font-mono font-bold">
                             <span className="text-sm font-black text-primary block group-hover:text-blue-700 transition-colors">
                               {formattedEnq}
+                            </span>
+                            <span className="text-[11px] font-sans font-bold text-slate-700 block mt-0.5">
+                              Enq: {formatEnquiryNumber(q)}
                             </span>
                             <span className="inline-block mt-0.5 text-[10px] font-sans font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                               #{q.monthlySequence || 1} this month

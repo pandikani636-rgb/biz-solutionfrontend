@@ -100,11 +100,22 @@ export const MyBookingsPage = () => {
           ))}
         </div>
 
-        <Link to="/services">
-          <Button variant="accent" size="sm">
-            + Book New Service
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/customer/quotations">
+            <button
+              type="button"
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition-smooth flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>📋</span>
+              <span>My Quotations &amp; RFQs</span>
+            </button>
+          </Link>
+          <Link to="/services">
+            <Button variant="accent" size="sm">
+              + Book New Service
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Bookings List */}

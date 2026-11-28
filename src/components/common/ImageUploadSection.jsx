@@ -266,12 +266,15 @@ export const ImageUploadSection = () => {
       formData.append('companyName', companyName.trim());
       formData.append('contactPerson', contactPerson.trim());
       formData.append('customerName', contactPerson.trim());
+      formData.append('name', contactPerson.trim());
       formData.append('contactNumber', contactNumber.trim());
       formData.append('customerPhone', contactNumber.trim());
+      formData.append('phone', contactNumber.trim());
       formData.append('emailId', emailId.trim());
       formData.append('customerEmail', emailId.trim());
-      formData.append('location', location.trim() || 'Not specified');
-      formData.append('city', location.trim() || 'Not specified');
+      formData.append('email', emailId.trim());
+      formData.append('location', location.trim() || 'Srivilliputtur / Tamil Nadu');
+      formData.append('city', location.trim() || 'Srivilliputtur / Tamil Nadu');
       formData.append('gstNumber', gstNumber.trim());
       formData.append('notes', notes.trim());
       formData.append('partNotes', notes.trim());
