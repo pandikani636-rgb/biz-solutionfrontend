@@ -4,12 +4,15 @@ import { adminService } from '../../services/adminService';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog } from '../../utils/alerts';
 
 export const AdminCouponsPage = () => {
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCouponId, setEditingCouponId] = useState(null);
@@ -135,75 +138,85 @@ export const AdminCouponsPage = () => {
             <Spinner />
           </div>
         ) : coupons.length > 0 ? (
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
-                <th className="py-3 px-4">Coupon Code</th>
-                <th className="py-3 px-4">Discount</th>
-                <th className="py-3 px-4">Min. Spend</th>
-                <th className="py-3 px-4">Used / Limit</th>
-                <th className="py-3 px-4">Expires On</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {coupons.map((c) => (
-                <tr key={c._id} className="hover:bg-slate-50/50">
-                  <td className="py-3 px-4">
-                    <span className="font-mono font-bold text-primary bg-lightBlue px-2.5 py-1 rounded-lg">
-                      {c.code}
-                    </span>
-                    <p className="text-[11px] text-secondaryText mt-1">{c.description}</p>
-                  </td>
-
-                  <td className="py-3 px-4 font-black text-navy">
-                    {c.discountType === 'percentage'
-                      ? `${c.discountValue}% OFF`
-                      : formatCurrency(c.discountValue) + ' FLAT'}
-                    {c.maxDiscount > 0 && (
-                      <span className="block text-[10px] text-secondaryText">Max ₹{c.maxDiscount}</span>
-                    )}
-                  </td>
-
-                  <td className="py-3 px-4 text-secondaryText">{formatCurrency(c.minBookingAmount)}</td>
-
-                  <td className="py-3 px-4 font-semibold text-slate-700">
-                    {c.usedCount} / {c.usageLimit}
-                  </td>
-
-                  <td className="py-3 px-4 text-secondaryText">{formatDate(c.validUntil)}</td>
-
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        c.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
-                      }`}
-                    >
-                      {c.isActive ? 'Active' : 'Expired'}
-                    </span>
-                  </td>
-
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => handleOpenEdit(c)}
-                        className="p-1.5 text-slate-500 hover:text-navy rounded-lg hover:bg-slate-100"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(c._id, c.code)}
-                        className="p-1.5 text-slate-400 hover:text-danger rounded-lg hover:bg-rose-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
+          <>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
+                  <th className="py-3 px-4">Coupon Code</th>
+                  <th className="py-3 px-4">Discount</th>
+                  <th className="py-3 px-4">Min. Spend</th>
+                  <th className="py-3 px-4">Used / Limit</th>
+                  <th className="py-3 px-4">Expires On</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {coupons.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((c) => (
+                  <tr key={c._id} className="hover:bg-slate-50/50">
+                    <td className="py-3 px-4">
+                      <span className="font-mono font-bold text-primary bg-lightBlue px-2.5 py-1 rounded-lg">
+                        {c.code}
+                      </span>
+                      <p className="text-[11px] text-secondaryText mt-1">{c.description}</p>
+                    </td>
+
+                    <td className="py-3 px-4 font-black text-navy">
+                      {c.discountType === 'percentage'
+                        ? `${c.discountValue}% OFF`
+                        : formatCurrency(c.discountValue) + ' FLAT'}
+                      {c.maxDiscount > 0 && (
+                        <span className="block text-[10px] text-secondaryText">Max ₹{c.maxDiscount}</span>
+                      )}
+                    </td>
+
+                    <td className="py-3 px-4 text-secondaryText">{formatCurrency(c.minBookingAmount)}</td>
+
+                    <td className="py-3 px-4 font-semibold text-slate-700">
+                      {c.usedCount} / {c.usageLimit}
+                    </td>
+
+                    <td className="py-3 px-4 text-secondaryText">{formatDate(c.validUntil)}</td>
+
+                    <td className="py-3 px-4 text-center">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          c.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}
+                      >
+                        {c.isActive ? 'Active' : 'Expired'}
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => handleOpenEdit(c)}
+                          className="p-1.5 text-slate-500 hover:text-navy rounded-lg hover:bg-slate-100"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c._id, c.code)}
+                          className="p-1.5 text-slate-400 hover:text-danger rounded-lg hover:bg-rose-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <Pagination
+              page={page}
+              totalPages={Math.ceil(coupons.length / ITEMS_PER_PAGE) || 1}
+              totalItems={coupons.length}
+              onPageChange={setPage}
+              itemName="coupons"
+            />
+          </>
         ) : (
           <div className="py-16 text-center text-xs text-secondaryText">No coupon codes created yet.</div>
         )}

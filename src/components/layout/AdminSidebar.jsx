@@ -28,6 +28,7 @@ import {
   Sparkles,
   HardHat,
   Lock,
+  Receipt,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -49,6 +50,7 @@ export const AdminSidebar = ({ isCollapsed, isMobileOpen, onCloseMobile, onToggl
         { label: t('admin_dashboard') || 'Overview', to: '/admin', icon: LayoutDashboard, end: true },
         { label: t('admin_orders') || 'Orders & Invoices', to: '/admin/bookings', icon: CalendarCheck },
         { label: t('admin_quotations') || 'Quotations & RFQs', to: '/admin/quotations', icon: FileCheck },
+        { label: 'Customer Invoices', to: '/admin/invoices', icon: Receipt },
         { label: t('admin_pdf_catalog') || 'PDF Catalog Import', to: '/admin/pdf-catalog', icon: FileUp },
         { label: 'Admin Private Files (Internal)', to: '/admin/pdf-catalog?tab=admin_only', icon: Lock },
         { label: 'Products & Bearings', to: '/admin/services', icon: Briefcase },

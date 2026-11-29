@@ -5,6 +5,7 @@ import { adminService } from '../../services/adminService';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatCurrency } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog } from '../../utils/alerts';
 
@@ -13,6 +14,8 @@ export const AdminPackagesPage = () => {
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -170,7 +173,10 @@ export const AdminPackagesPage = () => {
         <div className="flex items-center gap-3">
           <select
             value={selectedServiceId}
-            onChange={(e) => setSelectedServiceId(e.target.value)}
+            onChange={(e) => {
+              setSelectedServiceId(e.target.value);
+              setPage(1);
+            }}
             className="px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-navy focus:outline-none"
           >
             {services.map((s) => (
@@ -193,74 +199,84 @@ export const AdminPackagesPage = () => {
             <Spinner />
           </div>
         ) : packages.length > 0 ? (
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
-                <th className="py-3 px-4">Package Name</th>
-                <th className="py-3 px-4">Price</th>
-                <th className="py-3 px-4">Duration</th>
-                <th className="py-3 px-4">Add-Ons</th>
-                <th className="py-3 px-4 text-center">Popular</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {packages.map((pkg) => (
-                <tr key={pkg._id} className="hover:bg-slate-50/50">
-                  <td className="py-3 px-4 font-bold text-darkText">{pkg.name}</td>
-                  <td className="py-3 px-4 font-black text-navy">
-                    {formatCurrency(pkg.price)}
-                    {pkg.discountPrice > 0 && (
-                      <span className="block text-[10px] text-emerald-600 font-bold">
-                        Promo: {formatCurrency(pkg.discountPrice)}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-secondaryText">{pkg.duration}</td>
-                  <td className="py-3 px-4 font-medium text-slate-700">
-                    {pkg.addOns?.length || 0} configured
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    {pkg.isPopular ? (
-                      <span className="text-yellow-700 font-bold bg-yellow-100 px-2 py-0.5 rounded-full text-[10px]">
-                        Yes
-                      </span>
-                    ) : (
-                      'No'
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        pkg.isActive
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-rose-50 text-rose-700 border-rose-200'
-                      }`}
-                    >
-                      {pkg.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => handleOpenEdit(pkg)}
-                        className="p-1.5 text-slate-500 hover:text-primary rounded-lg hover:bg-slate-100"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(pkg._id, pkg.name)}
-                        className="p-1.5 text-slate-400 hover:text-danger rounded-lg hover:bg-rose-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
+          <>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
+                  <th className="py-3 px-4">Package Name</th>
+                  <th className="py-3 px-4">Price</th>
+                  <th className="py-3 px-4">Duration</th>
+                  <th className="py-3 px-4">Add-Ons</th>
+                  <th className="py-3 px-4 text-center">Popular</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {packages.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((pkg) => (
+                  <tr key={pkg._id} className="hover:bg-slate-50/50">
+                    <td className="py-3 px-4 font-bold text-darkText">{pkg.name}</td>
+                    <td className="py-3 px-4 font-black text-navy">
+                      {formatCurrency(pkg.price)}
+                      {pkg.discountPrice > 0 && (
+                        <span className="block text-[10px] text-emerald-600 font-bold">
+                          Promo: {formatCurrency(pkg.discountPrice)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-secondaryText">{pkg.duration}</td>
+                    <td className="py-3 px-4 font-medium text-slate-700">
+                      {pkg.addOns?.length || 0} configured
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      {pkg.isPopular ? (
+                        <span className="text-yellow-700 font-bold bg-yellow-100 px-2 py-0.5 rounded-full text-[10px]">
+                          Yes
+                        </span>
+                      ) : (
+                        'No'
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          pkg.isActive
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}
+                      >
+                        {pkg.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => handleOpenEdit(pkg)}
+                          className="p-1.5 text-slate-500 hover:text-primary rounded-lg hover:bg-slate-100"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(pkg._id, pkg.name)}
+                          className="p-1.5 text-slate-400 hover:text-danger rounded-lg hover:bg-rose-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <Pagination
+              page={page}
+              totalPages={Math.ceil(packages.length / ITEMS_PER_PAGE) || 1}
+              totalItems={packages.length}
+              onPageChange={setPage}
+              itemName="packages"
+            />
+          </>
         ) : (
           <div className="py-16 text-center text-xs text-secondaryText">
             No packages added for this service yet. Click "Add Package" above.

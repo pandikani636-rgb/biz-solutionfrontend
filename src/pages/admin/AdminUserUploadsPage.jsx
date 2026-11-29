@@ -19,6 +19,7 @@ import api from '../../services/api';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatCurrency, formatDateTime, formatDate } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 
@@ -51,7 +52,7 @@ export const AdminUserUploadsPage = () => {
       const res = await api.get('/user-uploads/admin', {
         params: {
           page,
-          limit: 12,
+          limit: 10,
           search: search.trim() || undefined,
           status: statusFilter || undefined,
           city: cityFilter || undefined,
@@ -190,6 +191,7 @@ export const AdminUserUploadsPage = () => {
           <Spinner size="lg" />
         </div>
       ) : uploads.length > 0 ? (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {uploads.map((item) => (
             <div
@@ -281,6 +283,15 @@ export const AdminUserUploadsPage = () => {
             </div>
           ))}
         </div>
+
+        <Pagination
+          page={page}
+          totalPages={pagination.pages}
+          totalItems={pagination.total}
+          onPageChange={setPage}
+          itemName="uploads"
+        />
+        </>
       ) : (
         <div className="py-20 text-center text-xs text-secondaryText bg-white rounded-3xl border border-slate-200">
           No uploaded images found matching your search.

@@ -6,12 +6,15 @@ import { useSite } from '../../context/SiteContext';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 
 export const AdminCategoriesPage = () => {
   const { refreshSiteData } = useSite();
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCatId, setEditingCatId] = useState(null);
@@ -129,63 +132,73 @@ export const AdminCategoriesPage = () => {
             <Spinner />
           </div>
         ) : categories.length > 0 ? (
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">Category Name</th>
-                <th className="py-3 px-4 text-center">Assigned Pricing Rate</th>
-                <th className="py-3 px-4">Slug</th>
-                <th className="py-3 px-4">Icon Key</th>
-                <th className="py-3 px-4 text-center">Order</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {categories.map((c) => (
-                <tr key={c._id} className="hover:bg-slate-50/50">
-                  <td className="py-3 px-4 font-bold text-darkText">{c.name}</td>
-                  <td className="py-3 px-4 text-center">
-                    <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 border border-amber-300 font-black text-xs font-mono shadow-2xs">
-                      {c.discountPercentage !== undefined ? c.discountPercentage : 48}% OFF
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 font-mono text-secondaryText">{c.slug}</td>
-                  <td className="py-3 px-4 font-semibold text-primary">{c.icon}</td>
-                  <td className="py-3 px-4 text-center font-bold">{c.displayOrder}</td>
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                        c.isActive
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-rose-50 text-rose-700 border-rose-200'
-                      }`}
-                    >
-                      {c.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => handleOpenEdit(c)}
-                        className="p-1.5 text-slate-500 hover:text-primary rounded-lg hover:bg-slate-100"
-                        title="Edit Category & Pricing Rate"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(c._id, c.name)}
-                        className="p-1.5 text-slate-400 hover:text-danger rounded-lg hover:bg-rose-50"
-                        title="Delete Category"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
+          <>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold uppercase tracking-wider text-[11px]">
+                  <th className="py-3 px-4">Category Name</th>
+                  <th className="py-3 px-4 text-center">Assigned Pricing Rate</th>
+                  <th className="py-3 px-4">Slug</th>
+                  <th className="py-3 px-4">Icon Key</th>
+                  <th className="py-3 px-4 text-center">Order</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {categories.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((c) => (
+                  <tr key={c._id} className="hover:bg-slate-50/50">
+                    <td className="py-3 px-4 font-bold text-darkText">{c.name}</td>
+                    <td className="py-3 px-4 text-center">
+                      <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 border border-amber-300 font-black text-xs font-mono shadow-2xs">
+                        {c.discountPercentage !== undefined ? c.discountPercentage : 48}% OFF
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-secondaryText">{c.slug}</td>
+                    <td className="py-3 px-4 font-semibold text-primary">{c.icon}</td>
+                    <td className="py-3 px-4 text-center font-bold">{c.displayOrder}</td>
+                    <td className="py-3 px-4 text-center">
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                          c.isActive
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}
+                      >
+                        {c.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => handleOpenEdit(c)}
+                          className="p-1.5 text-slate-500 hover:text-primary rounded-lg hover:bg-slate-100"
+                          title="Edit Category & Pricing Rate"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c._id, c.name)}
+                          className="p-1.5 text-slate-400 hover:text-danger rounded-lg hover:bg-rose-50"
+                          title="Delete Category"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <Pagination
+              page={page}
+              totalPages={Math.ceil(categories.length / ITEMS_PER_PAGE) || 1}
+              totalItems={categories.length}
+              onPageChange={setPage}
+              itemName="categories"
+            />
+          </>
         ) : (
           <div className="py-12 text-center text-xs text-secondaryText">No categories created yet.</div>
         )}

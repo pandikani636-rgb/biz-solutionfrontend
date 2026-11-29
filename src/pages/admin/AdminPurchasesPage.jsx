@@ -43,6 +43,7 @@ import purchaseService from '../../services/purchaseService';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 import { generatePurchaseInvoicePdf } from '../../utils/generatePurchasePdf';
@@ -523,6 +524,21 @@ export const AdminPurchasesPage = () => {
     });
   }, [suppliers, supplierSearch, supplierCategoryFilter]);
 
+  // 10 Rows Per Page Pagination for Invoices & Suppliers
+  const [invoicePage, setInvoicePage] = useState(1);
+  const [supplierPage, setSupplierPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
+
+  const paginatedInvoices = useMemo(() => {
+    const start = (invoicePage - 1) * ITEMS_PER_PAGE;
+    return filteredInvoices.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredInvoices, invoicePage]);
+
+  const paginatedSuppliers = useMemo(() => {
+    const start = (supplierPage - 1) * ITEMS_PER_PAGE;
+    return filteredSuppliers.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredSuppliers, supplierPage]);
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
@@ -764,7 +780,7 @@ export const AdminPurchasesPage = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredInvoices.map((inv) => (
+                    paginatedInvoices.map((inv) => (
                       <tr key={inv._id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-3 px-4">
                           <span className="font-black text-slate-900 block">{inv.invoiceNumber}</span>
@@ -881,6 +897,16 @@ export const AdminPurchasesPage = () => {
                 </tbody>
               </table>
             </div>
+
+            {/* Invoices 10 Rows Per Page Pagination */}
+            <Pagination
+              currentPage={invoicePage}
+              totalPages={Math.ceil(filteredInvoices.length / ITEMS_PER_PAGE)}
+              totalItems={filteredInvoices.length}
+              itemsPerPage={ITEMS_PER_PAGE}
+              onPageChange={(p) => setInvoicePage(p)}
+              itemName="purchase invoices"
+            />
           </div>
         </div>
       )}
@@ -928,7 +954,7 @@ export const AdminPurchasesPage = () => {
                 <p className="font-semibold">No suppliers found matching your query</p>
               </div>
             ) : (
-              filteredSuppliers.map((sup) => (
+              paginatedSuppliers.map((sup) => (
                 <div
                   key={sup._id}
                   className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
@@ -1013,6 +1039,16 @@ export const AdminPurchasesPage = () => {
               ))
             )}
           </div>
+
+          {/* Suppliers 10 Per Page Pagination */}
+          <Pagination
+            currentPage={supplierPage}
+            totalPages={Math.ceil(filteredSuppliers.length / ITEMS_PER_PAGE)}
+            totalItems={filteredSuppliers.length}
+            itemsPerPage={ITEMS_PER_PAGE}
+            onPageChange={(p) => setSupplierPage(p)}
+            itemName="suppliers"
+          />
         </div>
       )}
 

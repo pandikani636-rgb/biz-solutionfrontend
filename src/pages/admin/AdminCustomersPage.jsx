@@ -30,6 +30,7 @@ import api from '../../services/api';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatDate, formatCurrency, formatDateTime } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts';
 import { getProductImageUrl } from '../../utils/productImages';
@@ -42,6 +43,21 @@ export const AdminCustomersPage = () => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+
+  // 10 Rows Per Page Pagination
+  const [directoryPage, setDirectoryPage] = useState(1);
+  const [ratesPage, setRatesPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
+
+  const paginatedDirectory = useMemo(() => {
+    const start = (directoryPage - 1) * ITEMS_PER_PAGE;
+    return customers.slice(start, start + ITEMS_PER_PAGE);
+  }, [customers, directoryPage]);
+
+  const paginatedRates = useMemo(() => {
+    const start = (ratesPage - 1) * ITEMS_PER_PAGE;
+    return customers.slice(start, start + ITEMS_PER_PAGE);
+  }, [customers, ratesPage]);
 
   // Customer Directory Details Modal
   const [selectedCustomerDetail, setSelectedCustomerDetail] = useState(null);
@@ -254,6 +270,7 @@ export const AdminCustomersPage = () => {
               <Spinner size="lg" />
             </div>
           ) : customers.length > 0 ? (
+            <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -268,7 +285,7 @@ export const AdminCustomersPage = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {customers.map((c) => {
+                  {paginatedDirectory.map((c) => {
                     const isNew = Boolean(c.isNewUser || c.pricingTier === 'new_user');
                     return (
                       <tr
@@ -367,6 +384,17 @@ export const AdminCustomersPage = () => {
                 </tbody>
               </table>
             </div>
+
+            {/* Customers 10 Rows Per Page Pagination */}
+            <Pagination
+              currentPage={directoryPage}
+              totalPages={Math.ceil(customers.length / ITEMS_PER_PAGE)}
+              totalItems={customers.length}
+              itemsPerPage={ITEMS_PER_PAGE}
+              onPageChange={(p) => setDirectoryPage(p)}
+              itemName="customers"
+            />
+          </>
           ) : (
             <div className="py-16 text-center text-xs text-secondaryText">No customers found.</div>
           )}
@@ -401,20 +429,21 @@ export const AdminCustomersPage = () => {
                 <Spinner size="lg" />
               </div>
             ) : customers.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold uppercase tracking-wider text-[11px]">
-                      <th className="py-3.5 px-4">CUSTOMER & COMPANY</th>
-                      <th className="py-3.5 px-4 text-center">PRICING CLASSIFICATION</th>
-                      <th className="py-3.5 px-4 text-center">BASE MARKUP (%)</th>
-                      <th className="py-3.5 px-4 text-center">CUSTOM DISCOUNT (%)</th>
-                      <th className="py-3.5 px-4">EFFECTIVE CATEGORY RATES</th>
-                      <th className="py-3.5 px-4 text-right">ACTION</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {customers.map((c) => {
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold uppercase tracking-wider text-[11px]">
+                        <th className="py-3.5 px-4">CUSTOMER & COMPANY</th>
+                        <th className="py-3.5 px-4 text-center">PRICING CLASSIFICATION</th>
+                        <th className="py-3.5 px-4 text-center">BASE MARKUP (%)</th>
+                        <th className="py-3.5 px-4 text-center">CUSTOM DISCOUNT (%)</th>
+                        <th className="py-3.5 px-4">EFFECTIVE CATEGORY RATES</th>
+                        <th className="py-3.5 px-4 text-right">ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {paginatedRates.map((c) => {
                       const isNew = Boolean(c.isNewUser || c.pricingTier === 'new_user');
                       const markup = isNew ? (c.markupPercentage ?? 5) : 0;
                       const customDisc = c.customDiscountPercentage || 0;
@@ -500,6 +529,17 @@ export const AdminCustomersPage = () => {
                   </tbody>
                 </table>
               </div>
+
+              {/* Pricing Rates 10 Rows Per Page Pagination */}
+              <Pagination
+                currentPage={ratesPage}
+                totalPages={Math.ceil(customers.length / ITEMS_PER_PAGE)}
+                totalItems={customers.length}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={(p) => setRatesPage(p)}
+                itemName="customers"
+              />
+            </>
             ) : (
               <div className="py-16 text-center text-xs text-secondaryText">No customers found.</div>
             )}

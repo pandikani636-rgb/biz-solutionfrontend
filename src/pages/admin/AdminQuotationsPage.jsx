@@ -32,6 +32,8 @@ import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
 import { BalumuniInvoice } from '../../components/common/BalumuniInvoice';
+import { Pagination } from '../../components/common/Pagination';
+import { ProductsTableDropdown } from '../../components/common/ProductsTableDropdown';
 import { formatCurrency, formatDateTime, formatDate } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 
@@ -126,7 +128,7 @@ export const AdminQuotationsPage = () => {
         params: {
           type: 'rfq',
           page,
-          limit: 25,
+          limit: 10,
           search: search.trim() || undefined,
           status: statusFilter || undefined,
         },
@@ -700,7 +702,7 @@ export const AdminQuotationsPage = () => {
                 onKeyDown={(e) => e.key === 'Enter' && fetchQuotations()}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:outline-none"
               />
-              <Button variant="secondary" size="sm" onClick={fetchQuotations}>
+              <Button variant="secondary" size="sm" onClick={() => { setPage(1); fetchQuotations(); }}>
                 Search
               </Button>
             </div>
@@ -708,7 +710,10 @@ export const AdminQuotationsPage = () => {
             <div className="flex items-center gap-2">
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
                 className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-700"
               >
                 <option value="">ALL STATUSES</option>
@@ -736,7 +741,8 @@ export const AdminQuotationsPage = () => {
                 <Spinner size="lg" />
               </div>
             ) : quotations.length > 0 ? (
-              <div className="overflow-x-auto">
+              <>
+                <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-navy font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
                     <tr>
@@ -790,22 +796,9 @@ export const AdminQuotationsPage = () => {
                             )}
                           </td>
 
-                          {/* Products & Images */}
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono font-bold text-navy text-xs">
-                                {q.partNumber || q.subject || `${itemsCount} Line Item(s)`}
-                              </span>
-                              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                                {itemsCount} {itemsCount === 1 ? 'item' : 'items'}
-                              </span>
-                            </div>
-                            {hasImages && (
-                              <div className="mt-1 flex items-center gap-1 text-[10px] text-primary font-bold">
-                                <ImageIcon className="w-3.5 h-3.5" />
-                                <span>{q.customerImages.length} Attached Photo(s)</span>
-                              </div>
-                            )}
+                          {/* Products & Images with Interactive Dropdown */}
+                          <td className="py-3.5 px-4 whitespace-nowrap min-w-[210px]" onClick={(e) => e.stopPropagation()}>
+                            <ProductsTableDropdown quotation={q} />
                           </td>
 
                           {/* Total Amount */}
@@ -914,6 +907,17 @@ export const AdminQuotationsPage = () => {
                   </tbody>
                 </table>
               </div>
+
+              {/* 10 Rows Per Page Pagination Controls */}
+              <Pagination
+                currentPage={page}
+                totalPages={pagination.pages}
+                totalItems={pagination.total}
+                itemsPerPage={10}
+                onPageChange={(newPage) => setPage(newPage)}
+                itemName="quotations"
+              />
+            </>
             ) : (
               <div className="py-16 text-center text-xs text-secondaryText">
                 No quotation requests found matching criteria.

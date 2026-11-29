@@ -16,10 +16,13 @@ import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 import { ScrapPriceTable } from '../../components/common/ScrapPriceTable';
+import { Pagination } from '../../components/common/Pagination';
 
 export const AdminScrapPricesPage = () => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -175,69 +178,79 @@ export const AdminScrapPricesPage = () => {
               No scrap material items found. Click 'Reset 8 Standards' to seed default prices.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-500 font-extrabold">
-                  <tr>
-                    <th className="py-3 px-3 text-center">#</th>
-                    <th className="py-3 px-4">Material Name</th>
-                    <th className="py-3 px-3 text-center">Unit</th>
-                    <th className="py-3 px-4 text-right">Price (₹)</th>
-                    <th className="py-3 px-3 text-center">Status</th>
-                    <th className="py-3 px-4 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {items.map((item, index) => (
-                    <tr key={item._id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-3 text-center font-mono text-slate-400 font-bold">
-                        {item.displayOrder || index + 1}
-                      </td>
-                      <td className="py-3 px-4 font-bold text-slate-900">
-                        {item.name}
-                      </td>
-                      <td className="py-3 px-3 text-center">
-                        <span className="inline-block bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono text-[11px] font-semibold">
-                          {item.quantityUnit || '1 KG'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-black text-amber-600 text-sm">
-                        ₹{Number(item.price).toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-3 px-3 text-center">
-                        {item.isActive ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                            Active
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                            Inactive
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => handleOpenEdit(item)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                            title="Edit Material"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item._id, item.name)}
-                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                            title="Delete Material"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-500 font-extrabold">
+                    <tr>
+                      <th className="py-3 px-3 text-center">#</th>
+                      <th className="py-3 px-4">Material Name</th>
+                      <th className="py-3 px-3 text-center">Unit</th>
+                      <th className="py-3 px-4 text-right">Price (₹)</th>
+                      <th className="py-3 px-3 text-center">Status</th>
+                      <th className="py-3 px-4 text-center">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {items.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((item, index) => (
+                      <tr key={item._id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3 px-3 text-center font-mono text-slate-400 font-bold">
+                          {item.displayOrder || (page - 1) * ITEMS_PER_PAGE + index + 1}
+                        </td>
+                        <td className="py-3 px-4 font-bold text-slate-900">
+                          {item.name}
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          <span className="inline-block bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono text-[11px] font-semibold">
+                            {item.quantityUnit || '1 KG'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-black text-amber-600 text-sm">
+                          ₹{Number(item.price).toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          {item.isActive ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                              Active
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                              Inactive
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              onClick={() => handleOpenEdit(item)}
+                              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                              title="Edit Material"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(item._id, item.name)}
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              title="Delete Material"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={page}
+                totalPages={Math.ceil(items.length / ITEMS_PER_PAGE) || 1}
+                totalItems={items.length}
+                onPageChange={setPage}
+                itemName="materials"
+              />
+            </>
           )}
         </div>
 

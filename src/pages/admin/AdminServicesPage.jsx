@@ -20,6 +20,7 @@ import { useSite } from '../../context/SiteContext';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatCurrency } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 import { getProductImageUrl, INDUSTRIAL_IMAGE_CATALOG } from '../../utils/productImages';
@@ -30,6 +31,8 @@ export const AdminServicesPage = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState('');
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -254,8 +257,11 @@ export const AdminServicesPage = () => {
             type="text"
             placeholder="Search services by title or description..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && fetchServices()}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && (setPage(1), fetchServices())}
             className="w-full text-xs font-medium focus:outline-none"
           />
         </div>
@@ -263,7 +269,10 @@ export const AdminServicesPage = () => {
         <div className="flex items-center gap-2">
           <select
             value={selectedCat}
-            onChange={(e) => setSelectedCat(e.target.value)}
+            onChange={(e) => {
+              setSelectedCat(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-darkText focus:outline-none"
           >
             <option value="">All Categories</option>
@@ -287,7 +296,8 @@ export const AdminServicesPage = () => {
             <Spinner />
           </div>
         ) : services.length > 0 ? (
-          <div className="overflow-x-auto">
+          <>
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
@@ -301,7 +311,7 @@ export const AdminServicesPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {services.map((s) => (
+                {services.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((s) => (
                   <tr key={s._id} className="hover:bg-slate-50/50 transition-smooth">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
@@ -396,6 +406,15 @@ export const AdminServicesPage = () => {
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            page={page}
+            totalPages={Math.ceil(services.length / ITEMS_PER_PAGE) || 1}
+            totalItems={services.length}
+            onPageChange={setPage}
+            itemName="services"
+          />
+        </>
         ) : (
           <div className="py-16 text-center text-xs text-secondaryText">No services found.</div>
         )}

@@ -3,6 +3,7 @@ import { CalendarDays, CheckCircle2, CreditCard, Plane, RefreshCw, Search, Ticke
 import { ticketBookingService } from '../../services/ticketBookingService';
 import { showErrorAlert, showSuccessAlert } from '../../utils/alerts';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 
 const formatDateTime = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 const icons = { train: TrainFront, flight: Plane };
@@ -15,6 +16,8 @@ export const AdminTicketBookingsPage = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [edits, setEdits] = useState({});
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   const fetchBookings = useCallback(async () => {
     setLoading(true);
@@ -90,19 +93,19 @@ export const AdminTicketBookingsPage = () => {
       <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_180px_180px]">
         <label className="flex items-center gap-3 rounded-xl border border-slate-200 px-3">
           <Search className="h-4 w-4 text-slate-400" />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search reference, route, customer…" className="h-11 w-full text-sm outline-none" />
+          <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search reference, route, customer…" className="h-11 w-full text-sm outline-none" />
         </label>
-        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">
+        <select value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }} className="rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">
           <option value="">All travel types</option><option value="train">Train Booking</option><option value="flight">Flight Booking</option>
         </select>
-        <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">
+        <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} className="rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">
           <option value="">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option>
         </select>
       </div>
 
       {loading ? <div className="flex justify-center py-20"><Spinner size="lg" /></div> : bookings.length ? (
         <div className="space-y-4">
-          {bookings.map((booking) => {
+          {bookings.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((booking) => {
             const Icon = icons[booking.transportType] || TicketCheck;
             const edit = edits[booking._id] || {};
             return (
@@ -189,6 +192,14 @@ export const AdminTicketBookingsPage = () => {
               </article>
             );
           })}
+
+          <Pagination
+            page={page}
+            totalPages={Math.ceil(bookings.length / ITEMS_PER_PAGE) || 1}
+            totalItems={bookings.length}
+            onPageChange={setPage}
+            itemName="ticket bookings"
+          />
         </div>
       ) : <div className="rounded-3xl border border-dashed border-slate-300 bg-white py-20 text-center text-sm text-slate-500">No ticket bookings match these filters.</div>}
     </div>

@@ -21,6 +21,7 @@ import { adminService } from '../../services/adminService';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 
 export const AdminLabourInsurancePage = () => {
@@ -28,6 +29,8 @@ export const AdminLabourInsurancePage = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   const [selectedInquiry, setSelectedInquiry] = useState(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -59,6 +62,7 @@ export const AdminLabourInsurancePage = () => {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    setPage(1);
     fetchInquiries();
   };
 
@@ -146,7 +150,10 @@ export const AdminLabourInsurancePage = () => {
 
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
           className="px-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-bold bg-white text-slate-700 focus:outline-none focus:ring-4 focus:ring-blue-100"
         >
           <option value="all">All Statuses</option>
@@ -175,7 +182,8 @@ export const AdminLabourInsurancePage = () => {
             No labour insurance applications found matching your criteria.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-500 font-extrabold">
                 <tr>
@@ -191,7 +199,7 @@ export const AdminLabourInsurancePage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {inquiries.map((item) => (
+                {inquiries.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((item) => (
                   <tr key={item._id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-3 font-mono font-bold text-blue-700">
                       {item.inquiryNumber}
@@ -280,6 +288,15 @@ export const AdminLabourInsurancePage = () => {
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            page={page}
+            totalPages={Math.ceil(inquiries.length / ITEMS_PER_PAGE) || 1}
+            totalItems={inquiries.length}
+            onPageChange={setPage}
+            itemName="applications"
+          />
+        </>
         )}
       </div>
 

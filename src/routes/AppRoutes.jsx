@@ -43,6 +43,7 @@ const AdminBannersPage = lazy(() => import('../pages/admin/AdminBannersPage').th
 const AdminCouponsPage = lazy(() => import('../pages/admin/AdminCouponsPage').then((m) => ({ default: m.AdminCouponsPage })));
 const AdminEnquiriesPage = lazy(() => import('../pages/admin/AdminEnquiriesPage').then((m) => ({ default: m.AdminEnquiriesPage })));
 const AdminQuotationsPage = lazy(() => import('../pages/admin/AdminQuotationsPage').then((m) => ({ default: m.AdminQuotationsPage })));
+const AdminInvoicesPage = lazy(() => import('../pages/admin/AdminInvoicesPage').then((m) => ({ default: m.AdminInvoicesPage })));
 const AdminUserUploadsPage = lazy(() => import('../pages/admin/AdminUserUploadsPage').then((m) => ({ default: m.AdminUserUploadsPage })));
 const AdminPdfCatalogPage = lazy(() => import('../pages/admin/AdminPdfCatalogPage').then((m) => ({ default: m.AdminPdfCatalogPage })));
 const AdminContentPage = lazy(() => import('../pages/admin/AdminContentPage').then((m) => ({ default: m.AdminContentPage })));
@@ -105,6 +106,7 @@ export const AppRoutes = () => {
           <Route path="/admin/customers" element={<AdminCustomersPage />} />
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
           <Route path="/admin/quotations" element={<AdminQuotationsPage />} />
+          <Route path="/admin/invoices" element={<AdminInvoicesPage />} />
           <Route path="/admin/user-uploads" element={<AdminUserUploadsPage />} />
           <Route path="/admin/pdf-catalog" element={<AdminPdfCatalogPage />} />
           <Route path="/admin/banners" element={<AdminBannersPage />} />

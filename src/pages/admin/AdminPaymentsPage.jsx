@@ -4,6 +4,7 @@ import { adminService } from '../../services/adminService';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog } from '../../utils/alerts';
 
@@ -11,6 +12,8 @@ export const AdminPaymentsPage = () => {
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   // Refund Modal
   const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
@@ -82,11 +85,14 @@ export const AdminPaymentsPage = () => {
             type="text"
             placeholder="Search transaction ID..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && fetchPayments()}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && (setPage(1), fetchPayments())}
             className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:outline-none"
           />
-          <Button variant="secondary" size="sm" onClick={fetchPayments}>
+          <Button variant="secondary" size="sm" onClick={() => { setPage(1); fetchPayments(); }}>
             Find
           </Button>
         </div>
@@ -98,55 +104,65 @@ export const AdminPaymentsPage = () => {
             <Spinner />
           </div>
         ) : payments.length > 0 ? (
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
-                <th className="py-3 px-4">Transaction ID</th>
-                <th className="py-3 px-4">Customer</th>
-                <th className="py-3 px-4">Booking</th>
-                <th className="py-3 px-4 text-right">Amount</th>
-                <th className="py-3 px-4">Gateway</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4">Timestamp</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {payments.map((p) => (
-                <tr key={p._id} className="hover:bg-slate-50/50">
-                  <td className="py-3 px-4 font-mono font-bold text-navy">{p.transactionId}</td>
-                  <td className="py-3 px-4 font-semibold text-darkText">{p.customer?.name}</td>
-                  <td className="py-3 px-4 font-mono text-primary">#{p.booking?.bookingNumber}</td>
-                  <td className="py-3 px-4 text-right font-black text-navy">{formatCurrency(p.amount)}</td>
-                  <td className="py-3 px-4 uppercase font-bold text-slate-500">{p.provider}</td>
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
-                        p.status === 'paid'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : p.status === 'refunded'
-                          ? 'bg-purple-50 text-purple-700 border-purple-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}
-                    >
-                      {p.status}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-secondaryText">{formatDateTime(p.createdAt)}</td>
-                  <td className="py-3 px-4 text-right">
-                    {p.status === 'paid' && (
-                      <button
-                        onClick={() => handleOpenRefund(p)}
-                        className="px-2.5 py-1 text-[11px] font-semibold text-danger hover:bg-rose-50 rounded-lg transition-smooth"
-                      >
-                        Refund
-                      </button>
-                    )}
-                  </td>
+          <>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
+                  <th className="py-3 px-4">Transaction ID</th>
+                  <th className="py-3 px-4">Customer</th>
+                  <th className="py-3 px-4">Booking</th>
+                  <th className="py-3 px-4 text-right">Amount</th>
+                  <th className="py-3 px-4">Gateway</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4">Timestamp</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {payments.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((p) => (
+                  <tr key={p._id} className="hover:bg-slate-50/50">
+                    <td className="py-3 px-4 font-mono font-bold text-navy">{p.transactionId}</td>
+                    <td className="py-3 px-4 font-semibold text-darkText">{p.customer?.name}</td>
+                    <td className="py-3 px-4 font-mono text-primary">#{p.booking?.bookingNumber}</td>
+                    <td className="py-3 px-4 text-right font-black text-navy">{formatCurrency(p.amount)}</td>
+                    <td className="py-3 px-4 uppercase font-bold text-slate-500">{p.provider}</td>
+                    <td className="py-3 px-4 text-center">
+                      <span
+                        className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
+                          p.status === 'paid'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : p.status === 'refunded'
+                            ? 'bg-purple-50 text-purple-700 border-purple-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-secondaryText">{formatDateTime(p.createdAt)}</td>
+                    <td className="py-3 px-4 text-right">
+                      {p.status === 'paid' && (
+                        <button
+                          onClick={() => handleOpenRefund(p)}
+                          className="px-2.5 py-1 text-[11px] font-semibold text-danger hover:bg-rose-50 rounded-lg transition-smooth"
+                        >
+                          Refund
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <Pagination
+              page={page}
+              totalPages={Math.ceil(payments.length / ITEMS_PER_PAGE) || 1}
+              totalItems={payments.length}
+              onPageChange={setPage}
+              itemName="transactions"
+            />
+          </>
         ) : (
           <div className="py-16 text-center text-xs text-secondaryText">No payments recorded.</div>
         )}

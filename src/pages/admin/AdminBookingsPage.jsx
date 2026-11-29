@@ -16,6 +16,7 @@ import { bookingService } from '../../services/bookingService';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatCurrency, formatDateTime, formatDate, getStatusBadgeClass } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 import { BalumuniInvoice } from '../../components/common/BalumuniInvoice';
@@ -85,7 +86,7 @@ export const AdminBookingsPage = () => {
     try {
       const res = await adminService.getAllBookings({
         page,
-        limit: 15,
+        limit: 10,
         search: search.trim() || undefined,
         status: statusFilter || undefined,
         paymentStatus: paymentFilter || undefined,
@@ -222,7 +223,8 @@ export const AdminBookingsPage = () => {
             <Spinner />
           </div>
         ) : bookings.length > 0 ? (
-          <div className="overflow-x-auto">
+          <>
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
@@ -329,6 +331,17 @@ export const AdminBookingsPage = () => {
               </tbody>
             </table>
           </div>
+
+          {/* 10 Rows Per Page Pagination */}
+          <Pagination
+            currentPage={page}
+            totalPages={pagination.pages}
+            totalItems={pagination.total}
+            itemsPerPage={10}
+            onPageChange={(newPage) => setPage(newPage)}
+            itemName="bookings"
+          />
+        </>
         ) : (
           <div className="py-16 text-center text-xs text-secondaryText">No bookings found.</div>
         )}

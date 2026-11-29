@@ -4,6 +4,7 @@ import { adminService } from '../../services/adminService';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
+import { Pagination } from '../../components/common/Pagination';
 import { formatDateTime, formatDate, getStatusBadgeClass } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 
@@ -13,6 +14,8 @@ export const AdminEnquiriesPage = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   // Modal State
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
@@ -101,7 +104,10 @@ export const AdminEnquiriesPage = () => {
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
+            onChange={(e) => {
+              setTypeFilter(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-navy"
           >
             <option value="">All Types</option>
@@ -111,7 +117,10 @@ export const AdminEnquiriesPage = () => {
           </select>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
           >
             <option value="">All Statuses</option>
@@ -124,8 +133,11 @@ export const AdminEnquiriesPage = () => {
             type="text"
             placeholder="Search subject or email..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && fetchEnquiries()}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && (setPage(1), fetchEnquiries())}
             className="w-full sm:w-56 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs"
           />
         </div>
@@ -137,77 +149,87 @@ export const AdminEnquiriesPage = () => {
             <Spinner />
           </div>
         ) : enquiries.length > 0 ? (
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
-                <th className="py-3 px-4">Contact</th>
-                <th className="py-3 px-4">Subject &amp; Details</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4">Submitted Date</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {enquiries.map((enq) => (
-                <tr key={enq._id} className="hover:bg-slate-50/50">
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <p className="font-bold text-darkText">{enq.name}</p>
-                      {enq.enquiryType === 'rfq' && (
-                        <span className="bg-amber-100 text-amber-900 font-black text-[9px] px-1.5 py-0.2 rounded border border-amber-300">
-                          RFQ
-                        </span>
-                      )}
-                      {enq.enquiryType === 'ticket_booking' && (
-                        <span className="bg-emerald-100 text-emerald-900 font-black text-[9px] px-1.5 py-0.2 rounded border border-emerald-300">
-                          ✈️/🚆 Travel Booking
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-secondaryText">{enq.email}</p>
-                    {enq.companyName && <p className="text-primary font-semibold">{enq.companyName}</p>}
-                    {enq.phone && <p className="text-slate-400">{enq.phone}</p>}
-                  </td>
-
-                  <td className="py-3 px-4">
-                    <p className="font-semibold text-navy line-clamp-1">{enq.subject}</p>
-                    {enq.partNumber && (
-                      <p className="text-xs font-mono font-bold text-emerald-700">
-                        Parts: {enq.partNumber} ({enq.quantity || 1} pcs)
-                      </p>
-                    )}
-                    <p className="text-secondaryText line-clamp-1 mt-0.5">{enq.message}</p>
-                  </td>
-
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${getStatusBadgeClass(
-                        enq.status
-                      )}`}
-                    >
-                      {enq.status.replace('_', ' ')}
-                    </span>
-                  </td>
-
-                  <td className="py-3 px-4 text-secondaryText">{formatDate(enq.createdAt)}</td>
-
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button variant="secondary" size="sm" onClick={() => handleOpenDetail(enq)}>
-                        Review & Reply
-                      </Button>
-                      <button
-                        onClick={() => handleDelete(enq._id, enq.subject)}
-                        className="p-1.5 text-slate-400 hover:text-danger rounded-lg hover:bg-rose-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
+          <>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-navy font-bold">
+                  <th className="py-3 px-4">Contact</th>
+                  <th className="py-3 px-4">Subject &amp; Details</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4">Submitted Date</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {enquiries.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((enq) => (
+                  <tr key={enq._id} className="hover:bg-slate-50/50">
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="font-bold text-darkText">{enq.name}</p>
+                        {enq.enquiryType === 'rfq' && (
+                          <span className="bg-amber-100 text-amber-900 font-black text-[9px] px-1.5 py-0.2 rounded border border-amber-300">
+                            RFQ
+                          </span>
+                        )}
+                        {enq.enquiryType === 'ticket_booking' && (
+                          <span className="bg-emerald-100 text-emerald-900 font-black text-[9px] px-1.5 py-0.2 rounded border border-emerald-300">
+                            ✈️/🚆 Travel Booking
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-secondaryText">{enq.email}</p>
+                      {enq.companyName && <p className="text-primary font-semibold">{enq.companyName}</p>}
+                      {enq.phone && <p className="text-slate-400">{enq.phone}</p>}
+                    </td>
+
+                    <td className="py-3 px-4">
+                      <p className="font-semibold text-navy line-clamp-1">{enq.subject}</p>
+                      {enq.partNumber && (
+                        <p className="text-xs font-mono font-bold text-emerald-700">
+                          Parts: {enq.partNumber} ({enq.quantity || 1} pcs)
+                        </p>
+                      )}
+                      <p className="text-secondaryText line-clamp-1 mt-0.5">{enq.message}</p>
+                    </td>
+
+                    <td className="py-3 px-4 text-center">
+                      <span
+                        className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${getStatusBadgeClass(
+                          enq.status
+                        )}`}
+                      >
+                        {enq.status.replace('_', ' ')}
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-4 text-secondaryText">{formatDate(enq.createdAt)}</td>
+
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => handleOpenDetail(enq)}>
+                          Review & Reply
+                        </Button>
+                        <button
+                          onClick={() => handleDelete(enq._id, enq.subject)}
+                          className="p-1.5 text-slate-400 hover:text-danger rounded-lg hover:bg-rose-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <Pagination
+              page={page}
+              totalPages={Math.ceil(enquiries.length / ITEMS_PER_PAGE) || 1}
+              totalItems={enquiries.length}
+              onPageChange={setPage}
+              itemName="enquiries"
+            />
+          </>
         ) : (
           <div className="py-16 text-center text-xs text-secondaryText">No enquiries found.</div>
         )}
