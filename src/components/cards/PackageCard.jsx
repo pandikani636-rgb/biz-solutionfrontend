@@ -68,6 +68,8 @@ export const PackageCard = ({
           </ul>
         </div>
 
+       
+
         {/* Optional Add-Ons */}
         {addOns && addOns.length > 0 && (
           <div className="mt-5 pt-4 border-t border-slate-100 space-y-2">

@@ -8,6 +8,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('allCatalogsData.json')) {
+            return 'catalog-master-data';
+          }
           if (id.includes('node_modules')) {
             if (id.includes('xlsx')) {
               return 'vendor-excel';

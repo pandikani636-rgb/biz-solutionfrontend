@@ -214,8 +214,9 @@ export const AdminQuotationsPage = () => {
     if (q.quotationNumber) {
       const cleaned = q.quotationNumber
         .replace(/^ENQ\s*No:?\s*/i, '')
-        .replace(/^QT:?\s*/i, '')
-        .replace(/\//g, '-');
+        .replace(/^QT[:-]?\s*/i, '')
+        .replace(/\//g, '-')
+        .replace(/^-+/, '');
       return `QT-${cleaned}`;
     }
     const seq = q.monthlySequence || 1;
@@ -739,14 +740,14 @@ export const AdminQuotationsPage = () => {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-navy font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
                     <tr>
-                      <th className="py-3.5 px-4">QUOTATION NO</th>
+                      <th className="py-3.5 px-4 whitespace-nowrap min-w-[155px]">QUOTATION NO</th>
                       <th className="py-3.5 px-4">CLIENT / COMPANY</th>
                       <th className="py-3.5 px-4">PRODUCTS & IMAGES</th>
                       <th className="py-3.5 px-4 text-right">TOTAL AMOUNT</th>
                       <th className="py-3.5 px-4 text-center">STATUS</th>
                       <th className="py-3.5 px-4 text-center">INVOICE</th>
                       <th className="py-3.5 px-4">DATE</th>
-                      <th className="py-3.5 px-4 text-right">ACTIONS</th>
+                      <th className="py-3.5 px-4 text-left min-w-[280px]">ACTIONS</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -764,14 +765,14 @@ export const AdminQuotationsPage = () => {
                           title="Click this row to view customer quotation details and products"
                         >
                           {/* Sequential Quotation Number */}
-                          <td className="py-3.5 px-4 font-mono font-bold">
-                            <span className="text-sm font-black text-primary block group-hover:text-blue-700 transition-colors">
+                          <td className="py-3.5 px-4 font-mono font-bold whitespace-nowrap min-w-[155px]">
+                            <span className="text-sm font-black text-primary block group-hover:text-blue-700 transition-colors whitespace-nowrap">
                               {formattedEnq}
                             </span>
-                            <span className="text-[11px] font-sans font-bold text-slate-700 block mt-0.5">
+                            <span className="text-[11px] font-sans font-bold text-slate-700 block mt-0.5 whitespace-nowrap">
                               Enq: {formatEnquiryNumber(q)}
                             </span>
-                            <span className="inline-block mt-0.5 text-[10px] font-sans font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                            <span className="inline-block mt-0.5 text-[10px] font-sans font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 whitespace-nowrap">
                               #{q.monthlySequence || 1} this month
                             </span>
                           </td>
@@ -847,25 +848,25 @@ export const AdminQuotationsPage = () => {
                             {formatDate(q.createdAt)}
                           </td>
 
-                          {/* Action Buttons: View, Edit, Email (Requirement 6 & 11) */}
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-center justify-end gap-1.5">
-                              {/* View Official Quotation Button */}
+                          {/* Action Buttons: View, Edit, Email (Aligned with fixed start & widths) */}
+                          <td className="py-3.5 px-4 text-left whitespace-nowrap min-w-[280px]" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-center justify-start gap-2">
+                              {/* View Official Quotation Button - Fixed width so always aligned in all rows */}
                               <button
                                 type="button"
                                 onClick={() => handleOpenViewModal(q, 'quotation')}
-                                className="px-2.5 py-1.5 rounded-xl bg-navy hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1 cursor-pointer"
+                                className="w-20 min-w-[76px] py-1.5 rounded-xl bg-navy hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                                 title="View official quotation with print & PDF download"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                                 <span>View</span>
                               </button>
 
-                              {/* Edit Quotation Button (Requirement 6) */}
+                              {/* Edit Quotation Button - Fixed width so always aligned in all rows */}
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditModal(q)}
-                                className="px-2.5 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-all flex items-center gap-1 cursor-pointer"
+                                className="w-20 min-w-[74px] py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                                 title="Edit quotation products, pricing, and details"
                               >
                                 <Edit className="w-3.5 h-3.5 text-slate-600" />
@@ -887,7 +888,7 @@ export const AdminQuotationsPage = () => {
                                 <button
                                   type="button"
                                   onClick={() => handleOpenApproveModal(q)}
-                                  className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+                                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
                                   title="Approve Quotation"
                                 >
                                   Approve

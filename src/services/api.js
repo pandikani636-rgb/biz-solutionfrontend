@@ -27,6 +27,16 @@ export const normalizeBaseUrl = (rawUrl) => {
 };
 
 const resolveBaseUrl = () => {
+  // If running in local browser on localhost or 127.0.0.1, always prioritize local /api/v1 proxy to local backend port 5000
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname === '')
+  ) {
+    return '/api/v1';
+  }
+
   // If explicitly configured in .env with a full URL, use it
   const envUrl = import.meta.env.VITE_API_BASE_URL;
   if (envUrl && envUrl.startsWith('http')) {

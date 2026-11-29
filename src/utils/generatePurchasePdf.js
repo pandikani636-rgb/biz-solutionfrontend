@@ -173,45 +173,71 @@ export const generatePurchaseInvoicePdf = (invoice, download = true) => {
   const summaryBoxX = pageWidth - 14 - summaryBoxWidth;
   const summaryBoxY = finalY;
 
-  // Payments / Notes Left Box
+  // Payments & User Account Details Left Box
   const notesWidth = pageWidth - 28 - summaryBoxWidth - 6;
   doc.setFillColor(...lightBg);
-  doc.roundedRect(14, summaryBoxY, notesWidth, 44, 2, 2, 'F');
+  doc.roundedRect(14, summaryBoxY, notesWidth, 48, 2, 2, 'F');
   doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(14, summaryBoxY, notesWidth, 44, 2, 2, 'D');
+  doc.roundedRect(14, summaryBoxY, notesWidth, 48, 2, 2, 'D');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(...blueColor);
-  doc.text('PAYMENT HISTORY & RECORD:', 18, summaryBoxY + 6);
+  doc.text('USER / BUYER ACCOUNT DETAILS:', 18, summaryBoxY + 6);
+
+  const buyerAcct = invoice.buyerAccountDetails || {};
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...navyColor);
+  doc.text(`Account Holder: ${buyerAcct.accountHolderName || 'Balumuni and Associates (Karthick Kumar K)'}`, 18, summaryBoxY + 11);
 
   doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(...grayColor);
+  doc.text(
+    `Bank: ${buyerAcct.bankName || 'State Bank of India'} | Branch: ${buyerAcct.branch || 'Srivilliputtur'}`,
+    18,
+    summaryBoxY + 15
+  );
+  doc.text(
+    `A/C No: ${buyerAcct.accountNumber || '38927163829'} | IFSC: ${buyerAcct.ifscCode || 'SBIN0000924'} | UPI: ${buyerAcct.upiId || 'balumuni@oksbi'}`,
+    18,
+    summaryBoxY + 19
+  );
+
+  // Payment History Section
+  doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
+  doc.setTextColor(...blueColor);
+  doc.text('PAYMENT HISTORY & RECORD:', 18, summaryBoxY + 25);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
   doc.setTextColor(...navyColor);
 
   if (invoice.payments && invoice.payments.length > 0) {
-    invoice.payments.slice(0, 3).forEach((p, pIdx) => {
+    invoice.payments.slice(0, 2).forEach((p, pIdx) => {
       doc.text(
-        `• ${formatDate(p.paymentDate)}: Rs. ${Number(p.amount).toLocaleString('en-IN')} via ${p.paymentMethod || 'Bank'} (${p.referenceNumber || 'N/A'})`,
+        `• ${formatDate(p.paymentDate)}: Rs. ${Number(p.amount).toLocaleString('en-IN')} via ${p.method || p.paymentMethod || 'Bank'} (${p.reference || p.referenceNumber || 'Settled'})`,
         18,
-        summaryBoxY + 12 + pIdx * 5
+        summaryBoxY + 30 + pIdx * 4.5
       );
     });
   } else {
-    doc.text('No payment transactions recorded yet.', 18, summaryBoxY + 14);
+    doc.text('No payment remittances recorded yet.', 18, summaryBoxY + 30);
   }
 
   if (invoice.notes) {
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(...grayColor);
-    doc.text(`Notes: ${invoice.notes.substring(0, 90)}`, 18, summaryBoxY + 34);
+    doc.text(`Notes: ${invoice.notes.substring(0, 85)}`, 18, summaryBoxY + 44);
   }
 
   // Summary Totals Right Card
   doc.setFillColor(...lightBg);
-  doc.roundedRect(summaryBoxX, summaryBoxY, summaryBoxWidth, 44, 2, 2, 'F');
+  doc.roundedRect(summaryBoxX, summaryBoxY, summaryBoxWidth, 48, 2, 2, 'F');
   doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(summaryBoxX, summaryBoxY, summaryBoxWidth, 44, 2, 2, 'D');
+  doc.roundedRect(summaryBoxX, summaryBoxY, summaryBoxWidth, 48, 2, 2, 'D');
 
   const rows = [
     { label: 'Subtotal:', value: `Rs. ${Number(invoice.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` },

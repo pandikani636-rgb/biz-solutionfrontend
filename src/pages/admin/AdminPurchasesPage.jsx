@@ -20,6 +20,7 @@ import {
   Trash2,
   Edit,
   DollarSign,
+  Landmark,
   Calendar,
   Layers,
   ArrowUpDown,
@@ -136,6 +137,15 @@ export const AdminPurchasesPage = () => {
     totalAmount: 0,
   };
 
+  const DEFAULT_BUYER_ACCOUNT = {
+    accountHolderName: 'Balumuni and Associates (Karthick Kumar K)',
+    bankName: 'State Bank of India',
+    accountNumber: '38927163829',
+    ifscCode: 'SBIN0000924',
+    branch: 'Srivilliputtur Main',
+    upiId: 'balumuni@oksbi',
+  };
+
   const emptyInvoiceForm = {
     supplier: '',
     vendorInvoiceNumber: '',
@@ -147,6 +157,7 @@ export const AdminPurchasesPage = () => {
     status: 'Received',
     warehouseLocation: 'Main Godown Srivilliputtur',
     notes: '',
+    buyerAccountDetails: { ...DEFAULT_BUYER_ACCOUNT },
   };
 
   const [invoiceForm, setInvoiceForm] = useState(emptyInvoiceForm);
@@ -205,8 +216,29 @@ export const AdminPurchasesPage = () => {
   };
 
   const handleOpenCreateInvoiceModal = () => {
-    setInvoiceForm(emptyInvoiceForm);
+    setInvoiceForm({
+      ...emptyInvoiceForm,
+      buyerAccountDetails: { ...DEFAULT_BUYER_ACCOUNT },
+    });
     setSelectedInvoice(null);
+    setIsInvoiceModalOpen(true);
+  };
+
+  const handleOpenEditInvoiceModal = (inv) => {
+    setSelectedInvoice(inv);
+    setInvoiceForm({
+      supplier: inv.supplier?._id || inv.supplier || '',
+      vendorInvoiceNumber: inv.vendorInvoiceNumber || '',
+      purchaseDate: inv.purchaseDate ? new Date(inv.purchaseDate).toISOString().split('T')[0] : '',
+      dueDate: inv.dueDate ? new Date(inv.dueDate).toISOString().split('T')[0] : '',
+      items: inv.items && inv.items.length > 0 ? inv.items.map((i) => ({ ...i })) : [{ ...emptyItem }],
+      shippingCharges: inv.shippingCost || inv.shippingCharges || 0,
+      discount: inv.discount || 0,
+      status: inv.status || 'Received',
+      warehouseLocation: inv.warehouseLocation || 'Main Godown Srivilliputtur',
+      notes: inv.notes || '',
+      buyerAccountDetails: inv.buyerAccountDetails ? { ...inv.buyerAccountDetails } : { ...DEFAULT_BUYER_ACCOUNT },
+    });
     setIsInvoiceModalOpen(true);
   };
 
@@ -274,16 +306,29 @@ export const AdminPurchasesPage = () => {
     paymentDate: new Date().toISOString().split('T')[0],
     paymentMethod: 'NEFT/RTGS',
     referenceNumber: '',
+    payerAccount: 'SBI A/C 38927163829 (Balumuni and Associates)',
+    payeeAccount: '',
     notes: '',
   });
 
   const handleOpenPaymentModal = (inv) => {
     setSelectedInvoice(inv);
+    const sup = suppliers.find((s) => s._id === (inv.supplier?._id || inv.supplier));
+    const supBank = sup?.bankDetails || inv.supplier?.bankDetails;
+    const payeeStr = supBank?.accountNumber
+      ? `${supBank.bankName || 'Bank'} A/C ${supBank.accountNumber} (${supBank.ifsc || supBank.ifscCode || ''})`
+      : '';
+    const payerStr = inv.buyerAccountDetails?.accountNumber
+      ? `${inv.buyerAccountDetails.bankName || 'SBI'} A/C ${inv.buyerAccountDetails.accountNumber} (${inv.buyerAccountDetails.accountHolderName || 'Balumuni'})`
+      : 'SBI A/C 38927163829 (Balumuni and Associates)';
+
     setPaymentForm({
       amount: inv.balanceDue || 0,
       paymentDate: new Date().toISOString().split('T')[0],
       paymentMethod: 'NEFT/RTGS',
       referenceNumber: '',
+      payerAccount: payerStr,
+      payeeAccount: payeeStr,
       notes: '',
     });
     setIsPaymentModalOpen(true);
@@ -793,6 +838,14 @@ export const AdminPurchasesPage = () => {
                               title="View Invoice Details"
                             >
                               <Eye className="w-4 h-4" />
+                            </button>
+
+                            <button
+                              onClick={() => handleOpenEditInvoiceModal(inv)}
+                              className="p-1.5 text-slate-600 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors"
+                              title="Edit Invoice & Account Details"
+                            >
+                              <Edit className="w-4 h-4" />
                             </button>
 
                             <button
@@ -1352,6 +1405,184 @@ export const AdminPurchasesPage = () => {
             </div>
           </div>
 
+          {/* USER / BUYER BANK ACCOUNT DETAILS SECTION */}
+          <div className="bg-blue-50/70 p-4 rounded-2xl border border-blue-200/80 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Landmark className="w-4 h-4 text-blue-700 shrink-0" />
+                <div>
+                  <h4 className="text-xs font-black text-navy uppercase tracking-wider">
+                    User / Buyer Bank Account Details (Payment Remittance Details)
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Account details from which purchase invoice payment is remitted or recorded.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInvoiceForm((prev) => ({
+                      ...prev,
+                      buyerAccountDetails: { ...DEFAULT_BUYER_ACCOUNT },
+                    }))
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition-all shadow-xs cursor-pointer"
+                >
+                  Load Default Balumuni Account
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInvoiceForm((prev) => ({
+                      ...prev,
+                      buyerAccountDetails: {
+                        accountHolderName: '',
+                        bankName: '',
+                        accountNumber: '',
+                        ifscCode: '',
+                        branch: '',
+                        upiId: '',
+                      },
+                    }))
+                  }
+                  className="px-2 py-1 rounded-lg border border-slate-300 hover:bg-white text-slate-600 text-[11px] font-semibold transition-all cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Account Holder / User Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Balumuni and Associates (Karthick Kumar K)"
+                  value={invoiceForm.buyerAccountDetails?.accountHolderName || ''}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      buyerAccountDetails: {
+                        ...invoiceForm.buyerAccountDetails,
+                        accountHolderName: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Bank Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. State Bank of India"
+                  value={invoiceForm.buyerAccountDetails?.bankName || ''}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      buyerAccountDetails: {
+                        ...invoiceForm.buyerAccountDetails,
+                        bankName: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Account Number
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 38927163829"
+                  value={invoiceForm.buyerAccountDetails?.accountNumber || ''}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      buyerAccountDetails: {
+                        ...invoiceForm.buyerAccountDetails,
+                        accountNumber: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono font-bold text-navy"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  IFSC Code
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. SBIN0000924"
+                  value={invoiceForm.buyerAccountDetails?.ifscCode || ''}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      buyerAccountDetails: {
+                        ...invoiceForm.buyerAccountDetails,
+                        ifscCode: e.target.value.toUpperCase(),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono font-bold uppercase"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Branch Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Srivilliputtur Main"
+                  value={invoiceForm.buyerAccountDetails?.branch || ''}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      buyerAccountDetails: {
+                        ...invoiceForm.buyerAccountDetails,
+                        branch: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  UPI ID / VPA
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. balumuni@oksbi"
+                  value={invoiceForm.buyerAccountDetails?.upiId || ''}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      buyerAccountDetails: {
+                        ...invoiceForm.buyerAccountDetails,
+                        upiId: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono font-semibold"
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Form Actions */}
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
             <Button variant="outline" type="button" onClick={() => setIsInvoiceModalOpen(false)}>
@@ -1396,6 +1627,49 @@ export const AdminPurchasesPage = () => {
                 <p className="font-black text-sm text-slate-900">{formatCurrency(selectedInvoice.grandTotal)}</p>
                 <p className="text-emerald-700 font-bold">Paid: {formatCurrency(selectedInvoice.paidAmount)}</p>
                 <p className="text-amber-700 font-bold">Due: {formatCurrency(selectedInvoice.balanceDue)}</p>
+              </div>
+            </div>
+
+            {/* User / Buyer Bank Account Details Card */}
+            <div className="bg-blue-50/80 p-3.5 rounded-xl border border-blue-200 text-xs">
+              <div className="flex items-center gap-2 mb-2">
+                <Landmark className="w-4 h-4 text-blue-700 shrink-0" />
+                <h5 className="font-black text-navy uppercase tracking-wider text-[11px]">
+                  User / Buyer Account Details (Payment Remittance)
+                </h5>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                <p>
+                  <span className="font-bold text-slate-600">Account Holder:</span>{' '}
+                  <span className="font-semibold text-slate-900">
+                    {selectedInvoice.buyerAccountDetails?.accountHolderName || 'Balumuni and Associates (Karthick Kumar K)'}
+                  </span>
+                </p>
+                <p>
+                  <span className="font-bold text-slate-600">Bank &amp; Branch:</span>{' '}
+                  <span className="font-semibold text-slate-900">
+                    {selectedInvoice.buyerAccountDetails?.bankName || 'State Bank of India'} (
+                    {selectedInvoice.buyerAccountDetails?.branch || 'Srivilliputtur'})
+                  </span>
+                </p>
+                <p>
+                  <span className="font-bold text-slate-600">Account No:</span>{' '}
+                  <span className="font-mono font-bold text-primary">
+                    {selectedInvoice.buyerAccountDetails?.accountNumber || '38927163829'}
+                  </span>
+                </p>
+                <p>
+                  <span className="font-bold text-slate-600">IFSC Code:</span>{' '}
+                  <span className="font-mono font-bold text-slate-800">
+                    {selectedInvoice.buyerAccountDetails?.ifscCode || 'SBIN0000924'}
+                  </span>
+                </p>
+                <p>
+                  <span className="font-bold text-slate-600">UPI ID:</span>{' '}
+                  <span className="font-mono font-semibold text-slate-800">
+                    {selectedInvoice.buyerAccountDetails?.upiId || 'balumuni@oksbi'}
+                  </span>
+                </p>
               </div>
             </div>
 
@@ -1535,6 +1809,34 @@ export const AdminPurchasesPage = () => {
               onChange={(e) => setPaymentForm({ ...paymentForm, referenceNumber: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
             />
+          </div>
+
+          {/* Payer Account (User Account) & Payee Account (Supplier Account) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Paid From User / Business Account
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. SBI A/C 38927163829 (Balumuni)"
+                value={paymentForm.payerAccount || ''}
+                onChange={(e) => setPaymentForm({ ...paymentForm, payerAccount: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Paid To Supplier Bank Account
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Vendor Bank A/C & IFSC"
+                value={paymentForm.payeeAccount || ''}
+                onChange={(e) => setPaymentForm({ ...paymentForm, payeeAccount: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold"
+              />
+            </div>
           </div>
 
           <div>

@@ -42,6 +42,7 @@ import { showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts'
 import { contentService } from '../../services/contentService';
 import { BalumuniInvoice } from './BalumuniInvoice';
 import { InteractivePdfDocumentViewer } from './InteractivePdfDocumentViewer';
+import allCatalogsData from '../../data/allCatalogsData.json';
 import {
   FOURTEEN_OFFICIAL_MAKES,
   OFFICIAL_BRAND_PRODUCTS,
@@ -232,6 +233,20 @@ export const PdfCatalogViewer = ({
         };
       }
 
+      // Check bundled allCatalogsData
+      const bKey = Object.keys(allCatalogsData).find(
+        (k) => k.toLowerCase() === bLower || k.toLowerCase().includes(bLower) || bLower.includes(k.toLowerCase())
+      );
+      if (bKey && allCatalogsData[bKey]?.fileUrl) {
+        return {
+          url: allCatalogsData[bKey].fileUrl,
+          title: allCatalogsData[bKey].title,
+          fileName: allCatalogsData[bKey].fileName,
+          isBrandSpecific: true,
+          catalogId: allCatalogsData[bKey]._id,
+        };
+      }
+
       if (currentBrandRule && currentBrandRule.defaultPdfUrl) {
         return {
           url: currentBrandRule.defaultPdfUrl,
@@ -282,10 +297,35 @@ export const PdfCatalogViewer = ({
       prods = getProductsForBrand('ALL', activeSection);
     }
 
-    // 2. Also check if catalogData from DB has extra products matching activeBrand
-    if (catalogData?.categories) {
+    // 2. Also check if catalogData from DB has extra products matching activeBrand, or use bundled allCatalogsData
+    let catalogCategories = catalogData?.categories;
+    const hasSufficientDbProducts = Boolean(
+      catalogCategories &&
+      catalogCategories.some((c) => c.subcategories?.some((s) => (s.products?.length || 0) > 5))
+    );
+
+    if (!hasSufficientDbProducts) {
+      if (activeBrand && activeBrand !== 'ALL') {
+        const bKey = Object.keys(allCatalogsData).find(
+          (k) => k.toLowerCase() === activeBrand.toLowerCase() ||
+                 k.toLowerCase().includes(activeBrand.toLowerCase()) ||
+                 activeBrand.toLowerCase().includes(k.toLowerCase())
+        );
+        if (bKey && allCatalogsData[bKey]?.categories) {
+          catalogCategories = allCatalogsData[bKey].categories;
+        }
+      } else {
+        const combined = [];
+        Object.values(allCatalogsData).forEach((cat) => {
+          if (cat?.categories) combined.push(...cat.categories);
+        });
+        catalogCategories = combined;
+      }
+    }
+
+    if (catalogCategories && catalogCategories.length > 0) {
       const dbProds = [];
-      catalogData.categories.forEach((cat) => {
+      catalogCategories.forEach((cat) => {
         cat.subcategories?.forEach((sub) => {
           sub.products?.forEach((p) => {
             const bLower = (activeBrand || '').toLowerCase().trim();
@@ -320,7 +360,7 @@ export const PdfCatalogViewer = ({
       });
 
       if (dbProds.length > 0) {
-        // Authentic PDF data from database takes precedence
+        // Authentic PDF data takes precedence over dummy static array
         const existingPartNums = new Set(dbProds.map((p) => p.partNumber.toLowerCase()));
         prods.forEach((p) => {
           if (!existingPartNums.has(p.partNumber.toLowerCase())) {
