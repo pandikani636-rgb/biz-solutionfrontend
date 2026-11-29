@@ -219,7 +219,7 @@ export const PdfCatalogViewer = ({
       const matchedCat = allCatalogs.find((c) => {
         const cBrand = (c.brand || '').toLowerCase().trim();
         const cTitle = (c.title || '').toLowerCase().trim();
-        return cBrand === bLower || cTitle.includes(bLower);
+        return cBrand === bLower || cBrand.includes(bLower) || bLower.includes(cBrand) || cTitle.includes(bLower);
       });
 
       if (matchedCat && matchedCat.fileUrl) {
@@ -288,10 +288,12 @@ export const PdfCatalogViewer = ({
       catalogData.categories.forEach((cat) => {
         cat.subcategories?.forEach((sub) => {
           sub.products?.forEach((p) => {
+            const bLower = (activeBrand || '').toLowerCase().trim();
+            const pBrandLower = (p.brand || '').toLowerCase().trim();
             const matchesBrand =
               !activeBrand || activeBrand === 'ALL'
                 ? true
-                : (p.brand && p.brand.toLowerCase() === activeBrand.toLowerCase());
+                : (pBrandLower === bLower || pBrandLower.includes(bLower) || bLower.includes(pBrandLower));
 
             const matchesCategory =
               !activeCategory || activeCategory === 'ALL'
@@ -317,14 +319,17 @@ export const PdfCatalogViewer = ({
         });
       });
 
-      // Merge unique by partNumber
-      const existingPartNums = new Set(prods.map((p) => p.partNumber.toLowerCase()));
-      dbProds.forEach((dp) => {
-        if (!existingPartNums.has(dp.partNumber.toLowerCase())) {
-          prods.push(dp);
-          existingPartNums.add(dp.partNumber.toLowerCase());
-        }
-      });
+      if (dbProds.length > 0) {
+        // Authentic PDF data from database takes precedence
+        const existingPartNums = new Set(dbProds.map((p) => p.partNumber.toLowerCase()));
+        prods.forEach((p) => {
+          if (!existingPartNums.has(p.partNumber.toLowerCase())) {
+            dbProds.push(p);
+            existingPartNums.add(p.partNumber.toLowerCase());
+          }
+        });
+        prods = dbProds;
+      }
     }
 
     // 3. Apply active section filter if selected
