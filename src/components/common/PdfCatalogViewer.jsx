@@ -42,12 +42,8 @@ import { showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts'
 import { contentService } from '../../services/contentService';
 import { BalumuniInvoice } from './BalumuniInvoice';
 import { InteractivePdfDocumentViewer } from './InteractivePdfDocumentViewer';
-import allCatalogsData from '../../data/allCatalogsData.json';
 import {
   FOURTEEN_OFFICIAL_MAKES,
-  OFFICIAL_BRAND_PRODUCTS,
-  INDUSTRIAL_CATEGORIES,
-  getProductsForBrand,
   matchesSectionFilter,
 } from '../../utils/officialBrandsData';
 
@@ -179,7 +175,7 @@ export const PdfCatalogViewer = ({
 
       const res = await api.get('/pdf-catalog', { params });
       const catalog = res?.data?.categories ? res.data : res?.data || res;
-      if (catalog && (catalog.categories || catalog.totalCategories !== undefined)) {
+      if (catalog && Array.isArray(catalog.categories)) {
         setCatalogData(catalog);
       }
     } catch (err) {
@@ -212,187 +208,98 @@ export const PdfCatalogViewer = ({
 
   // Determine which PDF URL to show on the right side
   const activePdfInfo = useMemo(() => {
-    const allCatalogs = catalogData?.catalogs || [];
+    const catalogs = catalogData?.catalogs || [];
+    const brandQuery = activeBrand !== 'ALL' ? activeBrand.toLowerCase().trim() : '';
+    const categoryQuery = activeCategory !== 'ALL' ? activeCategory.toLowerCase().trim() : '';
+    const matchedCatalog = catalogs.find((catalog) => {
+      const brand = (catalog.brand || '').toLowerCase().trim();
+      const title = (catalog.title || '').toLowerCase().trim();
+      const category = (catalog.categoryName || '').toLowerCase().trim();
+      const matchesBrand = !brandQuery ||
+        brand === brandQuery ||
+        brand.includes(brandQuery) ||
+        title.includes(brandQuery) ||
+        category.includes(brandQuery);
+      const matchesCategory = !categoryQuery || category === categoryQuery || category.includes(categoryQuery) || title.includes(categoryQuery);
+      return matchesBrand && matchesCategory;
+    });
+    const catalog = matchedCatalog || (!brandQuery && !categoryQuery ? catalogs[0] : null);
 
-    // 1. If brand is selected, look for a catalog matching that brand
-    if (activeBrand && activeBrand !== 'ALL') {
-      const bLower = activeBrand.toLowerCase().trim();
-      const matchedCat = allCatalogs.find((c) => {
-        const cBrand = (c.brand || '').toLowerCase().trim();
-        const cTitle = (c.title || '').toLowerCase().trim();
-        return cBrand === bLower || cBrand.includes(bLower) || bLower.includes(cBrand) || cTitle.includes(bLower);
-      });
-
-      if (matchedCat && matchedCat.fileUrl) {
-        return {
-          url: matchedCat.fileUrl,
-          title: matchedCat.title || `${activeBrand} Official Manufacturer Price List`,
-          fileName: matchedCat.fileName || `${activeBrand.toLowerCase()}-catalog.pdf`,
-          isBrandSpecific: true,
-          catalogId: matchedCat._id,
+    return catalog
+      ? {
+          url: catalog.fileUrl || '',
+          title: catalog.title || 'Uploaded Product Catalog',
+          fileName: catalog.fileName || '',
+          isBrandSpecific: Boolean(brandQuery || categoryQuery),
+          catalogId: catalog._id,
+        }
+      : {
+          url: '',
+          title: 'No uploaded PDF for this selection',
+          fileName: '',
+          isBrandSpecific: Boolean(brandQuery || categoryQuery),
         };
-      }
-
-      // Check bundled allCatalogsData
-      const bKey = Object.keys(allCatalogsData).find(
-        (k) => k.toLowerCase() === bLower || k.toLowerCase().includes(bLower) || bLower.includes(k.toLowerCase())
-      );
-      if (bKey && allCatalogsData[bKey]?.fileUrl) {
-        return {
-          url: allCatalogsData[bKey].fileUrl,
-          title: allCatalogsData[bKey].title,
-          fileName: allCatalogsData[bKey].fileName,
-          isBrandSpecific: true,
-          catalogId: allCatalogsData[bKey]._id,
-        };
-      }
-
-      if (currentBrandRule && currentBrandRule.defaultPdfUrl) {
-        return {
-          url: currentBrandRule.defaultPdfUrl,
-          title: `${currentBrandRule.name} Official Manufacturer Price List & Specifications`,
-          fileName: `${(currentBrandRule.code || currentBrandRule.name).toLowerCase().replace(/\s+/g, '-')}-catalog.pdf`,
-          isBrandSpecific: true,
-        };
-      }
-    }
-
-    // 2. If category is selected, look for catalog matching category
-    if (activeCategory && activeCategory !== 'ALL') {
-      const cLower = activeCategory.toLowerCase().trim();
-      const matchedCat = allCatalogs.find((c) => {
-        const cName = (c.categoryName || '').toLowerCase().trim();
-        return cName.includes(cLower) || cLower.includes(cName);
-      });
-      if (matchedCat && matchedCat.fileUrl) {
-        return {
-          url: matchedCat.fileUrl,
-          title: matchedCat.title,
-          fileName: matchedCat.fileName,
-          isBrandSpecific: true,
-          catalogId: matchedCat._id,
-        };
-      }
-    }
-
-    // 3. Fallback for ALL: sample-catalog.pdf or catalogData?.fileUrl
-    return {
-      url: catalogData?.fileUrl || '/sample-catalog.pdf',
-      title: catalogData?.title || 'Industrial Power Transmission Master Catalog',
-      fileName: catalogData?.fileName || 'Master-Industrial-Catalog.pdf',
-      isBrandSpecific: false,
-    };
-  }, [catalogData, activeBrand, activeCategory, currentBrandRule]);
+  }, [catalogData, activeBrand, activeCategory]);
 
   // Extract products for the left side and right side sheet
   const availableProducts = useMemo(() => {
-    let prods = [];
-
-    // 1. Get products for the active brand or category with section filter
-    if (activeBrand && activeBrand !== 'ALL') {
-      prods = getProductsForBrand(activeBrand, activeSection);
-    } else if (activeCategory && activeCategory !== 'ALL') {
-      prods = getProductsForBrand(activeCategory, activeSection);
-    } else {
-      prods = getProductsForBrand('ALL', activeSection);
-    }
-
-    // 2. Also check if catalogData from DB has extra products matching activeBrand, or use bundled allCatalogsData
-    let catalogCategories = catalogData?.categories;
-    const hasSufficientDbProducts = Boolean(
-      catalogCategories &&
-      catalogCategories.some((c) => c.subcategories?.some((s) => (s.products?.length || 0) > 5))
+    const sourceCategories = catalogData?.categories || [];
+    const brandByCatalogId = new Map(
+      (catalogData?.catalogs || []).map((catalog) => [String(catalog._id), catalog.brand || ''])
     );
+    const brandQuery = activeBrand === 'ALL' ? '' : activeBrand.toLowerCase().trim();
+    const categoryQuery = activeCategory === 'ALL' ? '' : activeCategory.toLowerCase().trim();
+    const query = productLocalSearch.trim().toLowerCase();
+    const products = [];
 
-    if (!hasSufficientDbProducts) {
-      if (activeBrand && activeBrand !== 'ALL') {
-        const bKey = Object.keys(allCatalogsData).find(
-          (k) => k.toLowerCase() === activeBrand.toLowerCase() ||
-                 k.toLowerCase().includes(activeBrand.toLowerCase()) ||
-                 activeBrand.toLowerCase().includes(k.toLowerCase())
-        );
-        if (bKey && allCatalogsData[bKey]?.categories) {
-          catalogCategories = allCatalogsData[bKey].categories;
-        }
-      } else {
-        const combined = [];
-        Object.values(allCatalogsData).forEach((cat) => {
-          if (cat?.categories) combined.push(...cat.categories);
-        });
-        catalogCategories = combined;
-      }
-    }
+    sourceCategories.forEach((category) => {
+      (category.subcategories || []).forEach((subcategory) => {
+        (subcategory.products || []).forEach((product, index) => {
+          const name = String(product.name || '').trim();
+          if (!name) return;
 
-    if (catalogCategories && catalogCategories.length > 0) {
-      const dbProds = [];
-      catalogCategories.forEach((cat) => {
-        cat.subcategories?.forEach((sub) => {
-          sub.products?.forEach((p) => {
-            const bLower = (activeBrand || '').toLowerCase().trim();
-            const pBrandLower = (p.brand || '').toLowerCase().trim();
-            const matchesBrand =
-              !activeBrand || activeBrand === 'ALL'
-                ? true
-                : (pBrandLower === bLower || pBrandLower.includes(bLower) || bLower.includes(pBrandLower));
+          const brand = String(
+            product.brand || brandByCatalogId.get(String(product.catalogId)) || category.brand || ''
+          ).trim();
+          const categoryName = String(product.categoryName || category.name || '').trim();
+          const section = String(product.section || product.subcategoryName || subcategory.name || '').trim();
+          const partNumber = String(product.partNumber || product._id || `${category.name}-${subcategory.name}-${index}`).trim();
+          const matchesBrand = !brandQuery || (
+            brand &&
+            (brand.toLowerCase() === brandQuery || brand.toLowerCase().includes(brandQuery) || brandQuery.includes(brand.toLowerCase()))
+          );
+          const matchesCategory = !categoryQuery || (
+            categoryName.toLowerCase().includes(categoryQuery) ||
+            String(category._id || '').toLowerCase() === categoryQuery
+          );
+          const normalized = {
+            ...product,
+            partNumber,
+            name,
+            brand: brand || (activeBrand !== 'ALL' ? activeBrand : ''),
+            categoryName,
+            section,
+            dimensions: product.dimensions || '',
+            mrp: Number(product.mrp) || Number(product.price) || Number(product.wholesalePrice) || 0,
+            discountPercentage: Number(product.discountPercentage) || currentBrandRule.discountPct || 48,
+            wholesalePrice: Number(product.wholesalePrice) || Number(product.price) || Number(product.mrp) || 0,
+            image: product.image || subcategory.image || category.image || currentBrandRule.image || FALLBACK_IMAGE,
+            specifications: product.specifications || product.description || '',
+          };
 
-            const matchesCategory =
-              !activeCategory || activeCategory === 'ALL'
-                ? true
-                : ((p.categoryName || cat.name).toLowerCase().includes(activeCategory.toLowerCase()));
-
-            if (matchesBrand && matchesCategory) {
-              dbProds.push({
-                partNumber: p.partNumber,
-                name: p.name,
-                brand: p.brand || activeBrand || 'Industrial',
-                categoryName: p.categoryName || cat.name,
-                section: p.section || sub.name || '',
-                dimensions: p.dimensions || '',
-                mrp: Number(p.mrp) || 1200,
-                discountPercentage: Number(p.discountPercentage) || currentBrandRule.discountPct || 48,
-                wholesalePrice: Number(p.wholesalePrice) || Math.round((Number(p.mrp) || 1200) * (1 - (currentBrandRule.discountPct || 48) / 100)),
-                image: p.image || currentBrandRule.image || FALLBACK_IMAGE,
-                specifications: p.specifications || p.description || '',
-              });
-            }
-          });
-        });
-      });
-
-      if (dbProds.length > 0) {
-        // Authentic PDF data takes precedence over dummy static array
-        const existingPartNums = new Set(dbProds.map((p) => p.partNumber.toLowerCase()));
-        prods.forEach((p) => {
-          if (!existingPartNums.has(p.partNumber.toLowerCase())) {
-            dbProds.push(p);
-            existingPartNums.add(p.partNumber.toLowerCase());
+          if (
+            matchesBrand &&
+            matchesCategory &&
+            (!activeSection || activeSection === 'ALL' || activeSection === 'All Sections' || matchesSectionFilter(normalized, activeSection)) &&
+            (!query || `${partNumber} ${name} ${normalized.brand} ${normalized.specifications}`.toLowerCase().includes(query))
+          ) {
+            products.push(normalized);
           }
         });
-        prods = dbProds;
-      }
-    }
+      });
+    });
 
-    // 3. Apply active section filter if selected
-    if (activeSection && activeSection !== 'ALL' && activeSection !== 'All Sections') {
-      const filteredBySection = prods.filter((p) => matchesSectionFilter(p, activeSection));
-      if (filteredBySection.length > 0) {
-        prods = filteredBySection;
-      }
-    }
-
-    // 4. Apply product local search if typed
-    if (productLocalSearch.trim()) {
-      const q = productLocalSearch.trim().toLowerCase();
-      prods = prods.filter(
-        (p) =>
-          p.partNumber.toLowerCase().includes(q) ||
-          p.name.toLowerCase().includes(q) ||
-          p.brand.toLowerCase().includes(q) ||
-          (p.specifications && p.specifications.toLowerCase().includes(q))
-      );
-    }
-
-    return prods;
+    return products;
   }, [catalogData, activeBrand, activeCategory, activeSection, currentBrandRule, productLocalSearch]);
 
   // Filtered products specifically for the Right-Side Master Sheet
@@ -406,8 +313,8 @@ export const PdfCatalogViewer = ({
         p.partNumber.toLowerCase().includes(q) ||
         p.name.toLowerCase().includes(q) ||
         p.brand.toLowerCase().includes(q) ||
-        (p.specifications && p.specifications.toLowerCase().includes(q)) ||
-        (p.dimensions && p.dimensions.toLowerCase().includes(q))
+        p.specifications.toLowerCase().includes(q) ||
+        p.dimensions.toLowerCase().includes(q)
     );
   }, [availableProducts, sheetSearch]);
 
@@ -1049,26 +956,30 @@ export const PdfCatalogViewer = ({
                   </button>
                 </div>
 
-                <a
-                  href={activePdfInfo.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  download={activePdfInfo.fileName}
-                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors"
-                  title="Download Catalog PDF"
-                >
-                  <Download className="w-4 h-4" />
-                </a>
+                {activePdfInfo.url && (
+                  <>
+                    <a
+                      href={activePdfInfo.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      download={activePdfInfo.fileName}
+                      className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors"
+                      title="Download Catalog PDF"
+                    >
+                      <Download className="w-4 h-4" />
+                    </a>
 
-                <a
-                  href={activePdfInfo.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black transition-colors shadow-md"
-                  title="Open PDF in Full Screen"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
+                    <a
+                      href={activePdfInfo.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="p-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black transition-colors shadow-md"
+                      title="Open PDF in Full Screen"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1274,21 +1185,27 @@ export const PdfCatalogViewer = ({
 
             {/* VIEW 2: ORIGINAL PDF DOCUMENT (CANVAS VIEWER) */}
             {rightViewMode === 'canvas' && (
-              <InteractivePdfDocumentViewer
-                pdfUrl={activePdfInfo.url}
-                title={activePdfInfo.title}
-                fileName={activePdfInfo.fileName}
-                searchTerm={sheetSearch}
-                onSearchChange={(term) => {
-                  setSheetSearch(term);
-                  if (onSearchChange) onSearchChange(term);
-                }}
-                brandName={activeBrand === 'ALL' ? '' : activeBrand}
-                availableProducts={availableProducts}
-                selectedProduct={selectedProduct}
-                onSelectProduct={handleSelectProduct}
-                discountPercentage={currentBrandRule?.discountPct || 48}
-              />
+              activePdfInfo.url ? (
+                <InteractivePdfDocumentViewer
+                  pdfUrl={activePdfInfo.url}
+                  title={activePdfInfo.title}
+                  fileName={activePdfInfo.fileName}
+                  searchTerm={sheetSearch}
+                  onSearchChange={(term) => {
+                    setSheetSearch(term);
+                    if (onSearchChange) onSearchChange(term);
+                  }}
+                  brandName={activeBrand === 'ALL' ? '' : activeBrand}
+                  availableProducts={availableProducts}
+                  selectedProduct={selectedProduct}
+                  onSelectProduct={handleSelectProduct}
+                  discountPercentage={currentBrandRule?.discountPct || 48}
+                />
+              ) : (
+                <div className="flex-1 flex items-center justify-center p-8 text-sm font-semibold text-slate-500">
+                  No admin-uploaded PDF is available for this selection.
+                </div>
+              )
             )}
           </div>
         </div>
