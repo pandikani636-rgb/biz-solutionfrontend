@@ -164,7 +164,7 @@ export const Navbar = () => {
         }`}
       >
         {/* Main Navigation Bar - Balanced layout fitting all viewports without pushing Login off */}
-        <div className="w-full max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-6 xl:px-8 h-20 lg:h-[84px] xl:h-[92px] flex items-center justify-between gap-3 lg:gap-4 relative">
+        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-6 xl:px-8 h-20 lg:h-[84px] xl:h-[92px] flex items-center justify-between gap-3 lg:gap-4 relative">
           {/* Brand Lockup: BM Logo + Balumuni and Associates (Responsive, never overflows) */}
           <Link
             to="/"
@@ -186,8 +186,8 @@ export const Navbar = () => {
             </span>
           </Link>
 
-          {/* Center Navigation Links: Home -> About Us (User requested Home ku aprom About Us) -> Products -> Travel -> Insurance -> Discounts -> Contact */}
-          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 flex-nowrap whitespace-nowrap shrink-0">
+          {/* Center Navigation Links */}
+          <nav className="hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-0.5 xl:gap-1.5 flex-nowrap whitespace-nowrap">
             {/* 1. Home */}
             <NavLink to="/" className={navLinkClass}>
               <span>{t('nav_home') || 'Home'}</span>
@@ -311,20 +311,14 @@ export const Navbar = () => {
               <span className="xl:hidden">Insurance</span>
             </NavLink>
 
-            {/* 6. MRP Discounts */}
-            <NavLink to="/mrp-pricing" className={navLinkClass}>
-              <span className="hidden xl:inline">{t('nav_mrp_discounts') || 'MRP Discounts'}</span>
-              <span className="xl:hidden">Discounts</span>
-            </NavLink>
-
-            {/* 7. Contact */}
+            {/* 6. Contact */}
             <NavLink to="/contact" className={navLinkClass}>
               <span>{t('nav_contact') || 'Contact'}</span>
             </NavLink>
           </nav>
 
           {/* Desktop Right Action Cluster - Always 100% visible, non-clipping across all laptop & desktop screens */}
-          <div className="hidden lg:flex items-center gap-2 xl:gap-2.5 shrink-0 flex-nowrap whitespace-nowrap pl-1">
+          <div className="hidden 2xl:flex items-center gap-2 xl:gap-2.5 shrink-0 flex-nowrap whitespace-nowrap pl-1">
             {/* Global Cart Button (Desktop) */}
             <button
               type="button"
@@ -453,7 +447,7 @@ export const Navbar = () => {
           </div>
 
           {/* Mobile & Tablet Actions: Prominent Cart + Login + Sign Up ALWAYS visible + Hamburger Toggle */}
-          <div className="flex lg:hidden items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex 2xl:hidden items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Mobile Cart Button */}
             <button
               type="button"
@@ -625,18 +619,6 @@ export const Navbar = () => {
                 </div>
               )}
             </div>
-
-            <NavLink
-              to="/mrp-pricing"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className={({ isActive }) =>
-                `block px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
-                  isActive ? 'bg-blue-50 text-primary font-bold' : 'text-slate-800 hover:bg-slate-50'
-                }`
-              }
-            >
-              {t('nav_mrp_discounts') || 'MRP Discounts'}
-            </NavLink>
 
             <NavLink
               to="/rfq"
