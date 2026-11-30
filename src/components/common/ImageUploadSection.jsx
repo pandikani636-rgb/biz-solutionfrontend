@@ -22,7 +22,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Button } from './Button';
 import { Spinner } from './Spinner';
 import { showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts';
-import api from '../../services/api';
+import api, { getAssetUrl } from '../../services/api';
 
 export const ImageUploadSection = () => {
   const { user } = useAuth();
@@ -52,6 +52,9 @@ export const ImageUploadSection = () => {
 
   const [loading, setLoading] = useState(false);
   const [uploadedRecord, setUploadedRecord] = useState(null);
+  const [customerUploads, setCustomerUploads] = useState([]);
+  const [uploadsLoading, setUploadsLoading] = useState(false);
+  const [uploadsError, setUploadsError] = useState('');
 
   // Sync logged in user details if available
   useEffect(() => {
@@ -74,6 +77,37 @@ export const ImageUploadSection = () => {
       }
     }
   }, [location]);
+
+  useEffect(() => {
+    if (!user?._id) {
+      setCustomerUploads([]);
+      setUploadsError('');
+      setUploadsLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setUploadsLoading(true);
+    setUploadsError('');
+
+    api.get('/user-uploads/mine')
+      .then((res) => {
+        if (!Array.isArray(res.data?.data)) {
+          throw new Error(res.data?.message || 'The uploaded images response was invalid.');
+        }
+        if (active) setCustomerUploads(res.data.data);
+      })
+      .catch((error) => {
+        if (active) setUploadsError(error.response?.data?.message || error.message || 'Unable to load your uploaded images.');
+      })
+      .finally(() => {
+        if (active) setUploadsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?._id]);
 
   // Stream attachment to video element
   useEffect(() => {
@@ -286,7 +320,12 @@ export const ImageUploadSection = () => {
       });
 
       if (res.data?.success) {
-        setUploadedRecord(res.data.data);
+        const record = res.data.data;
+        setUploadedRecord(record);
+        const recordUserId = record?.user?._id || record?.user;
+        if (user?._id && String(recordUserId) === String(user._id)) {
+          setCustomerUploads((current) => [record, ...current.filter((upload) => upload._id !== record._id)]);
+        }
         await showSuccessAlert(
           isTamil ? 'படம் வெற்றிகரமாக பதிவேற்றப்பட்டது!' : 'Part Image Uploaded Successfully!',
           isTamil
@@ -305,6 +344,13 @@ export const ImageUploadSection = () => {
       setLoading(false);
     }
   };
+
+  const ownCustomerUploads = user?._id
+    ? customerUploads.filter((upload) => {
+        const uploadUserId = upload.user?._id || upload.user;
+        return String(uploadUserId) === String(user._id) && upload.imageUrl;
+      })
+    : [];
 
   return (
     <section className="bg-white rounded-3xl p-5 sm:p-8 border border-slate-200 shadow-md space-y-6 relative overflow-hidden">
@@ -633,6 +679,43 @@ export const ImageUploadSection = () => {
 
         </div>
       </form>
+
+      {user?._id ? (
+        <div className="relative space-y-3 border-t border-slate-100 pt-5">
+          <div>
+            <h3 className="text-sm font-black text-navy">Your uploaded images</h3>
+            <p className="mt-1 text-xs text-secondaryText">Only images uploaded from your signed-in account appear here.</p>
+          </div>
+          {uploadsLoading ? (
+            <div className="flex justify-center py-6"><Spinner /></div>
+          ) : uploadsError ? (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{uploadsError}</p>
+          ) : ownCustomerUploads.length ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {ownCustomerUploads.map((upload) => (
+                <figure key={upload._id} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  <img
+                    src={getAssetUrl(upload.imageUrl)}
+                    alt={upload.originalFileName || 'Your uploaded part'}
+                    className="h-36 w-full object-contain bg-slate-900"
+                    loading="lazy"
+                  />
+                  <figcaption className="space-y-1 p-2 text-[10px]">
+                    <span className="block truncate font-bold text-slate-700">{upload.originalFileName || 'Uploaded part image'}</span>
+                    <span className="block capitalize text-slate-500">{upload.status || 'pending'} · {new Date(upload.createdAt).toLocaleDateString()}</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">You have not uploaded any images from this account yet.</p>
+          )}
+        </div>
+      ) : (
+        <p className="relative border-t border-slate-100 pt-4 text-xs text-slate-500">
+          Sign in to view images previously uploaded from your customer account.
+        </p>
+      )}
     </section>
   );
 };

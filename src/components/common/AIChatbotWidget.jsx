@@ -150,7 +150,7 @@ export const AIChatbotWidget = () => {
   };
 
   return (
-    <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 select-none print:hidden font-sans max-w-[calc(100vw-1.5rem)]">
+    <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 select-none print:hidden font-sans max-w-[calc(100vw-1.5rem)]">
       {/* Floating Trigger Button */}
       {!isOpen && (
         <button

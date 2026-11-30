@@ -40,7 +40,7 @@ export const Pagination = ({
 
   return (
     <div
-      className={`bg-white px-4 py-3 border-t border-slate-200 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs select-none ${className}`}
+      className={`relative z-[35] bg-white px-4 py-3 border-t border-slate-200 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs select-none ${className}`}
     >
       {/* Information text */}
       <div className="text-slate-600 font-medium flex items-center gap-1.5">

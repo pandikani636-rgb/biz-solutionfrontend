@@ -96,7 +96,7 @@ export const AdminTicketBookingsPage = () => {
           <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search reference, route, customer…" className="h-11 w-full text-sm outline-none" />
         </label>
         <select value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }} className="rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">
-          <option value="">All travel types</option><option value="train">Train Booking</option><option value="flight">Flight Booking</option>
+          <option value="">All travel types</option><option value="train">Train Booking</option><option value="flight">Flight Booking</option><option value="bus">Bus Booking</option>
         </select>
         <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} className="rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">
           <option value="">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option>
@@ -123,16 +123,20 @@ export const AdminTicketBookingsPage = () => {
                         <span className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase ${booking.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>Payment {booking.paymentStatus}</span>
                       </div>
                       <h2 className="mt-1 text-lg font-black text-slate-900">{booking.source} <span className="text-slate-400">→</span> {booking.destination}</h2>
-                      <p className="mt-1 text-xs text-slate-500">{booking.customerSnapshot?.name || booking.customer?.name} · {booking.customerSnapshot?.email || booking.customer?.email} · {booking.customerSnapshot?.phone || booking.customer?.phone || 'No phone'}</p>
+                      <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-slate-400">Booked by</p>
+                      <p className="text-xs text-slate-600">{booking.customerSnapshot?.name || booking.customer?.name} · {booking.customerSnapshot?.email || booking.customer?.email} · {booking.customerSnapshot?.phone || booking.customer?.phone || 'No phone'}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-600"><CalendarDays className="h-4 w-4 text-blue-700" />{formatDateTime(booking.travelAt)}</div>
+                  <div className="space-y-1 text-xs text-slate-600">
+                    <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-blue-700" /><span><strong>Booked:</strong> {booking.createdAt ? formatDateTime(booking.createdAt) : '—'}</span></p>
+                    <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-slate-400" /><span><strong>Departure:</strong> {formatDateTime(booking.travelAt)}</span></p>
+                  </div>
                 </div>
 
                 <div className="grid gap-5 p-5 lg:grid-cols-[1.2fr_1fr] lg:px-7">
                   <div className="space-y-4">
                     <div>
-                      <h3 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-500">Passenger details</h3>
+                      <h3 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-500">Passengers travelling on this booking</h3>
                       <div className="space-y-2">
                         {(booking.passengers || []).map((passenger, index) => (
                           <div key={`${passenger.name}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs">
@@ -146,11 +150,16 @@ export const AdminTicketBookingsPage = () => {
                       <h3 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-500">Travel and booking information</h3>
                       <div className="grid gap-2 rounded-2xl bg-slate-50 p-4 text-xs sm:grid-cols-2">
                         <Info label="Type and class" value={`${booking.transportType} · ${booking.fareClass?.replaceAll('_', ' ')}`} />
+                        <Info label="Adult / child counts" value={`${booking.adultCount || 0} adult(s) · ${booking.childCount || 0} child(ren)`} />
+                        {booking.childrenAges?.length > 0 && <Info label="Child ages" value={booking.childrenAges.join(', ')} />}
                         <Info label="Departure" value={formatDateTime(booking.travelAt)} />
                         {booking.returnAt && <Info label="Return" value={formatDateTime(booking.returnAt)} />}
                         <Info label="Seat preference" value={booking.seatPreference || 'No preference'} />
                         <Info label="Passenger contact" value={`${booking.passengerContact?.email} · ${booking.passengerContact?.phone}`} />
                         {Object.entries(booking.travelDetails || {}).filter(([, value]) => value).map(([key, value]) => <Info key={key} label={key.replaceAll(/([A-Z])/g, ' $1').replaceAll('_', ' ')} value={String(value).replaceAll('_', ' ')} />)}
+                        {Object.entries(booking.bookingType === 'group' ? booking.groupDetails || {} : booking.bookingType === 'tourism' ? booking.tourismDetails || {} : {})
+                          .filter(([, value]) => value !== '' && value !== null && value !== undefined)
+                          .map(([key, value]) => <Info key={key} label={key.replaceAll(/([A-Z])/g, ' $1').replaceAll('_', ' ')} value={typeof value === 'boolean' ? (value ? 'Yes' : 'No') : Array.isArray(value) ? value.join(', ') : String(value)} />)}
                       </div>
                     </div>
                     {booking.paymentStatus !== 'pending' && (

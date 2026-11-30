@@ -250,7 +250,7 @@ export const TransportBookingPage = () => {
 
     setSubmitting(true);
     try {
-      await ticketBookingService.create({
+      const response = await ticketBookingService.create({
         transportType: type,
         bookingType: form.bookingType,
         adultCount: form.adultCount,
@@ -272,10 +272,17 @@ export const TransportBookingPage = () => {
         seatPreference: form.seatPreference,
       });
       sessionStorage.removeItem(`ticket-booking-draft-${type}`);
-      await showSuccessAlert(
-        'Request Received!',
-        `Your ${form.bookingType.toUpperCase()} ${type.toUpperCase()} booking request has been submitted. Our ticketing team will confirm availability and send your itinerary.`
-      );
+      if (response?.enquiryCreated === false) {
+        await showErrorAlert(
+          'Booking saved; enquiry needs attention',
+          'Your booking is saved and the admin has been notified. Do not submit it again.'
+        );
+      } else {
+        await showSuccessAlert(
+          'Request Received!',
+          `Your ${form.bookingType.toUpperCase()} ${type.toUpperCase()} booking request has been submitted. Our ticketing team will confirm availability and send your itinerary.`
+        );
+      }
       navigate('/customer/ticket-bookings');
     } catch (error) {
       showErrorAlert('Booking could not be submitted', error.response?.data?.message || error.message);

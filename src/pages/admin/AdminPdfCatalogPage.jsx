@@ -30,6 +30,7 @@ import {
 import api, { getAssetUrl } from '../../services/api';
 import { Button } from '../../components/common/Button';
 import { Spinner } from '../../components/common/Spinner';
+import { AdminPdfArchive } from '../../components/admin/AdminPdfArchive';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showConfirmDialog, showToast } from '../../utils/alerts';
 import { extractPdfTextInBrowser } from '../../utils/pdfExtractor';
@@ -181,9 +182,7 @@ export const AdminPdfCatalogPage = () => {
     const validFiles = [];
     const invalidFiles = [];
 
-    const allowedExts = activeMainTab === 'ADMIN_ONLY'
-      ? ['.pdf', '.xlsx', '.xls', '.docx', '.doc', '.csv', '.txt', '.png', '.jpg', '.jpeg', '.webp']
-      : ['.pdf'];
+    const allowedExts = ['.pdf'];
 
     incomingFiles.forEach((file) => {
       const lower = file.name.toLowerCase();
@@ -398,6 +397,27 @@ export const AdminPdfCatalogPage = () => {
     }
   };
 
+  const handleSaveCatalogPricing = async (id, discountPercentage, brand) => {
+    setSavingDiscount(true);
+    try {
+      const res = await api.patch(`/pdf-catalog/admin/update-discount/${id}`, {
+        discountPercentage: Number(discountPercentage),
+        brand: brand || undefined,
+      });
+      if (res.data?.success) {
+        showToast(res.data.message || 'Discount updated and product prices recalculated!');
+        await fetchCatalogs();
+        return true;
+      }
+      return false;
+    } catch (err) {
+      showErrorAlert('Update Failed', err.response?.data?.message || err.message);
+      return false;
+    } finally {
+      setSavingDiscount(false);
+    }
+  };
+
   const handleReprocess = async (id) => {
     setReprocessingId(id);
     try {
@@ -416,16 +436,31 @@ export const AdminPdfCatalogPage = () => {
   const handleDelete = async (id, title) => {
     const confirmed = await showConfirmDialog(
       `Delete "${title}"?`,
-      'This will remove this catalog and its extracted products from the system.'
+      'This permanently deletes the uploaded PDF and all products extracted from it.'
     );
     if (!confirmed) return;
 
     try {
       await api.delete(`/pdf-catalog/admin/${id}`);
       showToast('Catalog deleted successfully');
-      fetchCatalogs();
+      await fetchCatalogs();
     } catch (err) {
-      showErrorAlert('Error', err.message);
+      showErrorAlert('Error', err.response?.data?.message || err.message);
+    }
+  };
+
+  const handleSaveCatalogTitle = async (id, title) => {
+    try {
+      const res = await api.patch(`/pdf-catalog/admin/${id}`, { title });
+      if (!res.data?.success) {
+        throw new Error(res.data?.message || 'Could not update PDF details.');
+      }
+      showToast(res.data.message || 'PDF details updated successfully.');
+      await fetchCatalogs();
+      return true;
+    } catch (err) {
+      showErrorAlert('Update Failed', err.response?.data?.message || err.message);
+      return false;
     }
   };
 
@@ -515,7 +550,7 @@ export const AdminPdfCatalogPage = () => {
           }`}
         >
           <Lock className="w-4 h-4 text-amber-300" />
-          <span>🔒 Admin Private Files (Internal Vault - Admin Only)</span>
+          <span>🔒 Admin Private PDFs (Internal Vault)</span>
           <span className="px-2 py-0.5 rounded-full bg-purple-900/60 text-white text-[10px] font-black">
             {catalogs.filter((c) => c.isAdminOnly).length}
           </span>
@@ -532,13 +567,13 @@ export const AdminPdfCatalogPage = () => {
               </div>
               <div>
                 <span className="text-[11px] font-black uppercase tracking-wider text-amber-400">
-                  Admin Confidential Vault • Internal Documents
+                  Admin Confidential PDF Vault
                 </span>
                 <h3 className="text-lg sm:text-xl font-black text-white">
-                  Admin Private Files &amp; Supplier Rate Sheets
+                  Admin Private PDF Files
                 </h3>
                 <p className="text-xs text-purple-200 mt-0.5 max-w-2xl">
-                  Upload supplier rate sheets, purchase agreements, GST / Tax documents, and private internal files. Files uploaded here are strictly visible ONLY to Administrators and are NEVER exposed to website visitors.
+                  Upload confidential PDF files. These files are visible only to administrators and are never exposed to website visitors.
                 </p>
               </div>
             </div>
@@ -571,7 +606,7 @@ export const AdminPdfCatalogPage = () => {
             </h3>
             <p className="text-xs text-secondaryText">
               {activeMainTab === 'ADMIN_ONLY'
-                ? 'Select or drag & drop confidential documents (PDF, Excel, Word, CSV, Images). Only Administrators can view or download these files.'
+                ? 'Select or drag & drop confidential PDF files. Only administrators can view or download them.'
                 : 'Select or drag & drop multiple manufacturer catalogues simultaneously. All uploaded PDFs will be extracted and made available together.'}
             </p>
           </div>
@@ -591,11 +626,11 @@ export const AdminPdfCatalogPage = () => {
             {/* Document / Catalog Title */}
             <div className="space-y-1">
               <label className="block text-xs font-bold text-slate-700">
-                {activeMainTab === 'ADMIN_ONLY' ? 'Document Title *' : 'Catalog Title (Optional)'}
+                {activeMainTab === 'ADMIN_ONLY' ? 'Private PDF Title *' : 'Catalog Title (Optional)'}
               </label>
               <input
                 type="text"
-                placeholder={activeMainTab === 'ADMIN_ONLY' ? 'e.g. Fenner Supplier Agreement 2026' : 'e.g. TIMKEN India Price List'}
+                placeholder={activeMainTab === 'ADMIN_ONLY' ? 'e.g. Supplier Price List 2026' : 'e.g. TIMKEN India Price List'}
                 value={catalogTitle}
                 onChange={(e) => setCatalogTitle(e.target.value)}
                 className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs font-medium bg-slate-50 focus:ring-2 focus:ring-primary focus:outline-none"
@@ -725,7 +760,7 @@ export const AdminPdfCatalogPage = () => {
               ref={fileInputRef}
               type="file"
               multiple
-              accept={activeMainTab === 'ADMIN_ONLY' ? '.pdf,.xlsx,.xls,.docx,.doc,.csv,.txt,image/*' : 'application/pdf,.pdf'}
+              accept="application/pdf,.pdf"
               onChange={handleFilesChange}
               className="hidden"
             />
@@ -738,12 +773,12 @@ export const AdminPdfCatalogPage = () => {
               <div>
                 <p className="text-sm font-bold text-navy">
                   {activeMainTab === 'ADMIN_ONLY'
-                    ? 'Click to browse or Drag & Drop internal documents here'
+                    ? 'Click to browse or Drag & Drop private PDF files here'
                     : 'Click to browse or Drag & Drop multiple PDF files here'}
                 </p>
                 <p className="text-xs text-secondaryText mt-1">
                   {activeMainTab === 'ADMIN_ONLY'
-                    ? 'Supports PDF, Excel (.xlsx, .xls), Word (.docx, .doc), CSV, TXT, and Images up to 35MB'
+                    ? 'PDF files up to 35MB'
                     : 'Supports multiple PDF catalogs up to 35MB each (PIX, Fenner, SKF, NBC, Diamond, etc.)'}
                 </p>
               </div>
@@ -1055,8 +1090,25 @@ export const AdminPdfCatalogPage = () => {
         </div>
       ))}
 
-      {/* Uploaded Documents Archive & Vault */}
-      {catalogs.length > 0 && (
+      <AdminPdfArchive
+        catalogs={catalogs}
+        loading={loading}
+        activeMainTab={activeMainTab}
+        visibilityFilter={visibilityFilter}
+        onVisibilityFilterChange={setVisibilityFilter}
+        onDelete={handleDelete}
+        onSaveTitle={handleSaveCatalogTitle}
+        onSavePricing={handleSaveCatalogPricing}
+        onToggleAdminOnly={handleToggleAdminOnly}
+        onToggleActive={handleToggleActive}
+        onReprocess={handleReprocess}
+        togglingAdminOnlyId={togglingAdminOnlyId}
+        togglingId={togglingId}
+        reprocessingId={reprocessingId}
+        brands={FOURTEEN_BRANDS}
+      />
+
+      {false && catalogs.length > 0 && (
         <div className={`rounded-3xl p-6 border shadow-xs space-y-4 ${
           activeMainTab === 'ADMIN_ONLY' ? 'bg-white border-purple-200' : 'bg-white border-slate-200'
         }`}>

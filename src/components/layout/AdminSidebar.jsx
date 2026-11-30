@@ -16,7 +16,6 @@ import {
   ExternalLink,
   LogOut,
   FileSpreadsheet,
-  Camera,
   FileUp,
   FileCheck,
   Languages,
@@ -67,7 +66,6 @@ export const AdminSidebar = ({ isCollapsed, isMobileOpen, onCloseMobile, onToggl
         { label: 'Categories', to: '/admin/categories', icon: Layers },
         { label: 'Packages & Tiers', to: '/admin/packages', icon: Package },
         { label: 'Scrap Price Table', to: '/admin/scrap-prices', icon: TrendingUp },
-        { label: t('admin_user_uploads') || 'Part Photo Uploads', to: '/admin/user-uploads', icon: Camera },
       ],
     },
     {
