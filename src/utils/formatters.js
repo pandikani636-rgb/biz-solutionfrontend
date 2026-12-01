@@ -1,3 +1,9 @@
+export const roundGstAmount = (value) => {
+  const num = Number(value) || 0;
+  const fractional = num - Math.floor(num);
+  return fractional >= 0.5 ? Math.ceil(num) : Math.floor(num);
+};
+
 export const formatCurrency = (amount, currencySymbol = '₹') => {
   if (amount === undefined || amount === null || isNaN(amount)) return `${currencySymbol}0`;
   return `${currencySymbol}${Number(amount).toLocaleString('en-IN', {

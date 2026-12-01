@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { showToast } from '../utils/alerts';
+import { roundGstAmount } from '../utils/formatters';
 
 const CartContext = createContext();
 
@@ -130,11 +131,11 @@ export const CartProvider = ({ children }) => {
   }, [cartItems]);
 
   const cartTax = useMemo(() => {
-    return Math.round(cartSubtotal * 0.18 * 100) / 100;
+    return roundGstAmount(cartSubtotal * 0.18);
   }, [cartSubtotal]);
 
   const cartGrandTotal = useMemo(() => {
-    return Math.round((cartSubtotal + cartTax) * 100) / 100;
+    return roundGstAmount(cartSubtotal + cartTax);
   }, [cartSubtotal, cartTax]);
 
   return (

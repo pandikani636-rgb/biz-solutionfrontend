@@ -15,7 +15,7 @@ import {
 import { contentService } from '../../services/contentService';
 import { Button } from '../../components/common/Button';
 import { BackButton } from '../../components/common/BackButton';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, roundGstAmount } from '../../utils/formatters';
 import { PdfCatalogViewer } from '../../components/common/PdfCatalogViewer';
 
 const discountMatrix = [
@@ -153,8 +153,8 @@ export const PriceListPage = () => {
   const parsedMrp = Math.max(0, Number(calcMrp) || 0);
   const discountAmount = Math.round((parsedMrp * selectedBrandRule.discountPct) / 100);
   const netWholesalePrice = Math.max(0, parsedMrp - discountAmount);
-  const gstAmount = Math.round(((netWholesalePrice * 18) / 100) * 100) / 100;
-  const grandTotal = Math.round((netWholesalePrice + gstAmount) * 100) / 100;
+  const gstAmount = roundGstAmount((netWholesalePrice * 18) / 100);
+  const grandTotal = roundGstAmount(netWholesalePrice + gstAmount);
 
   const filteredProducts = products.filter((p) => {
     const productBrand = (p.brand || '').toLowerCase();
