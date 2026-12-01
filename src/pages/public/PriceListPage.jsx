@@ -174,6 +174,8 @@ export const PriceListPage = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-6">
+      <PdfCatalogViewer />
+
       {/* Top Back Navigation */}
       <div className="flex items-center justify-between">
         <BackButton inline label="Back to Home" fallbackPath="/" />
@@ -349,9 +351,6 @@ export const PriceListPage = () => {
           </div>
         </div>
       </div>
-
-      {/* Extracted PDF Catalog & Category Hierarchy (Requirement 3) */}
-      <PdfCatalogViewer />
 
       {/* Complete Itemized Part Number Price List Table (With Freeze Effect Container) */}
       <div className="bg-white/95 backdrop-blur-md rounded-3xl p-6 md:p-8 border border-blue-200/80 shadow-[0_16px_45px_-12px_rgba(37,99,235,0.12)] space-y-6 relative overflow-hidden">

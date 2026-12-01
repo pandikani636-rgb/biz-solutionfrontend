@@ -108,6 +108,16 @@ export const ServicesPage = () => {
         <BackButton inline label="Back to Home" fallbackPath="/" />
       </div>
 
+      <PdfCatalogViewer
+        initialSearch={search}
+        initialBrand={selectedBrand}
+        initialCategory={selectedCategory}
+        initialSection={selectedSection}
+        onBrandSelect={(b) => handleBrandSelect(b)}
+        onSearchChange={(s) => setSearch(s)}
+        onSectionChange={(sec) => setSelectedSection(sec)}
+      />
+
       {/* 2. HERO BANNER: Royal Blue Gradient with Search inside */}
       <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-blue-600 to-blue-700 rounded-3xl p-6 sm:p-8 md:p-10 text-white shadow-xl border border-blue-400/40 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         {/* Left Side: Badges, Title, Subtitle */}
@@ -288,19 +298,6 @@ export const ServicesPage = () => {
           </div>
         )}
       </div>
-
-      {/* 4. 2-COLUMN PDF & PRODUCT CATALOG ENGINE
-          LEFT: Selected Product with "Add to Cart" Option
-          RIGHT: Master PDF Catalog Data Sheet / Canvas Viewer */}
-      <PdfCatalogViewer
-        initialSearch={search}
-        initialBrand={selectedBrand}
-        initialCategory={selectedCategory}
-        initialSection={selectedSection}
-        onBrandSelect={(b) => handleBrandSelect(b)}
-        onSearchChange={(s) => setSearch(s)}
-        onSectionChange={(sec) => setSelectedSection(sec)}
-      />
 
       {/* 5. DIRECT BULK INQUIRIES & CUSTOM RFQ FOOTER BANNER */}
       <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 rounded-3xl p-6 sm:p-8 border border-blue-900/40 text-white flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">

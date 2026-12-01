@@ -17,6 +17,8 @@ import {
   FileCheck,
   X,
   Filter,
+  Trash2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import api from '../../services/api';
 import { Button } from '../../components/common/Button';
@@ -25,8 +27,24 @@ import { Spinner } from '../../components/common/Spinner';
 import { Pagination } from '../../components/common/Pagination';
 import { ProductsTableDropdown } from '../../components/common/ProductsTableDropdown';
 import { BalumuniInvoice } from '../../components/common/BalumuniInvoice';
+import { QuotationExcelViewer } from '../../components/common/QuotationExcelViewer';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts';
+
+const createManualInvoiceForm = () => ({
+  name: '',
+  email: '',
+  phone: '',
+  companyName: '',
+  gstin: '',
+  deliveryLocation: '',
+  deliveryCharge: '0',
+  taxRate: '18',
+  paymentTerms: '7 DAYS CREDIT',
+  deliveryTerms: 'SELF TO SRIVIL',
+  notes: '',
+  items: [{ description: '', hsn: '8482', quantity: '1', rate: '' }],
+});
 
 export const AdminInvoicesPage = () => {
   const [quotations, setQuotations] = useState([]);
@@ -42,14 +60,17 @@ export const AdminInvoicesPage = () => {
   const [viewingQuotation, setViewingQuotation] = useState(null);
   const [viewMode, setViewMode] = useState('invoice'); // 'invoice' | 'quotation'
   const [generatingId, setGeneratingId] = useState(null);
+  const [isManualInvoiceOpen, setIsManualInvoiceOpen] = useState(false);
+  const [manualInvoiceForm, setManualInvoiceForm] = useState(createManualInvoiceForm);
+  const [isSavingManualInvoice, setIsSavingManualInvoice] = useState(false);
 
   // Fetch Quotations & Invoices (10 per page)
-  const fetchInvoices = async () => {
+  const fetchInvoices = async (targetPage = page) => {
     setLoading(true);
     try {
       const params = {
         type: 'rfq',
-        page,
+        page: targetPage,
         limit: 10,
         search: search.trim() || undefined,
       };
@@ -105,6 +126,62 @@ export const AdminInvoicesPage = () => {
     }
   };
 
+  const handleManualInvoiceSubmit = async (event) => {
+    event.preventDefault();
+    setIsSavingManualInvoice(true);
+    try {
+      const payload = {
+        ...manualInvoiceForm,
+        deliveryCharge: Number(manualInvoiceForm.deliveryCharge),
+        taxRate: Number(manualInvoiceForm.taxRate),
+        items: manualInvoiceForm.items.map((item) => ({
+          description: item.description.trim(),
+          hsn: item.hsn.trim() || '8482',
+          quantity: Number(item.quantity),
+          rate: Number(item.rate),
+        })),
+      };
+      const res = await api.post('/enquiries/admin-invoice', payload);
+      if (res.data?.success) {
+        const invoice = res.data.data;
+        setIsManualInvoiceOpen(false);
+        setManualInvoiceForm(createManualInvoiceForm());
+        setViewingQuotation(invoice);
+        setViewMode('invoice');
+        setPage(1);
+        await fetchInvoices(1);
+        showSuccessAlert('Manual Invoice Created', `Invoice ${invoice.invoiceNumber} was generated successfully.`);
+      }
+    } catch (err) {
+      showErrorAlert('Invoice Creation Failed', err.response?.data?.message || err.message);
+    } finally {
+      setIsSavingManualInvoice(false);
+    }
+  };
+
+  const updateManualInvoiceItem = (index, field, value) => {
+    setManualInvoiceForm((current) => ({
+      ...current,
+      items: current.items.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [field]: value } : item
+      ),
+    }));
+  };
+
+  const handleAddManualInvoiceItem = () => {
+    setManualInvoiceForm((current) => ({
+      ...current,
+      items: [...current.items, { description: '', hsn: '8482', quantity: '1', rate: '' }],
+    }));
+  };
+
+  const handleRemoveManualInvoiceItem = (index) => {
+    setManualInvoiceForm((current) => ({
+      ...current,
+      items: current.items.filter((_, itemIndex) => itemIndex !== index),
+    }));
+  };
+
   // Send Email handler
   const handleSendEmail = async (quotation) => {
     const targetEmail = quotation.email || prompt('Enter recipient email address:');
@@ -135,6 +212,7 @@ export const AdminInvoicesPage = () => {
   // Format Quotation Number
   const formatQuotationNumber = (q) => {
     if (!q) return 'QT-1-11-26';
+    if (q.invoiceNumber?.startsWith('INV-MAN-')) return 'Manual Invoice';
     if (q.quotationNumber) {
       const cleaned = q.quotationNumber
         .replace(/^ENQ\s*No:?\s*/i, '')
@@ -169,6 +247,14 @@ export const AdminInvoicesPage = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsManualInvoiceOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-black text-white shadow-xs transition-colors hover:bg-emerald-700"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Manual Invoice</span>
+          </button>
           <button
             type="button"
             onClick={fetchInvoices}
@@ -391,6 +477,198 @@ export const AdminInvoicesPage = () => {
         )}
       </div>
 
+      <Modal
+        isOpen={isManualInvoiceOpen}
+        onClose={() => setIsManualInvoiceOpen(false)}
+        title="Create Manual Tax Invoice"
+        maxWidth="max-w-4xl"
+      >
+        <form onSubmit={handleManualInvoiceSubmit} className="space-y-5 text-xs">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Customer name *</span>
+              <input
+                required
+                value={manualInvoiceForm.name}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, name: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Email (optional)</span>
+              <input
+                type="email"
+                value={manualInvoiceForm.email}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, email: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Phone</span>
+              <input
+                value={manualInvoiceForm.phone}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, phone: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Company</span>
+              <input
+                value={manualInvoiceForm.companyName}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, companyName: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">GSTIN</span>
+              <input
+                value={manualInvoiceForm.gstin}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, gstin: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Delivery location</span>
+              <input
+                value={manualInvoiceForm.deliveryLocation}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, deliveryLocation: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+          </div>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="font-black text-navy">Invoice items</h4>
+              <button
+                type="button"
+                onClick={handleAddManualInvoiceItem}
+                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-bold text-primary hover:bg-blue-100"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add item
+              </button>
+            </div>
+            {manualInvoiceForm.items.map((item, index) => (
+              <div key={index} className="grid grid-cols-1 items-end gap-2 rounded-2xl border border-slate-200 p-3 sm:grid-cols-12">
+                <label className="space-y-1 sm:col-span-5">
+                  <span className="font-bold text-slate-700">Description *</span>
+                  <input
+                    required
+                    value={item.description}
+                    onChange={(event) => updateManualInvoiceItem(index, 'description', event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="font-bold text-slate-700">HSN</span>
+                  <input
+                    value={item.hsn}
+                    onChange={(event) => updateManualInvoiceItem(index, 'hsn', event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="font-bold text-slate-700">Quantity *</span>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    required
+                    value={item.quantity}
+                    onChange={(event) => updateManualInvoiceItem(index, 'quantity', event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="font-bold text-slate-700">Unit rate *</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={item.rate}
+                    onChange={(event) => updateManualInvoiceItem(index, 'rate', event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveManualInvoiceItem(index)}
+                  disabled={manualInvoiceForm.items.length === 1}
+                  aria-label={`Remove invoice item ${index + 1}`}
+                  className="justify-self-start rounded-lg p-2 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 sm:col-span-1"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </section>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Delivery charge</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={manualInvoiceForm.deliveryCharge}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, deliveryCharge: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Tax rate (%)</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                value={manualInvoiceForm.taxRate}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, taxRate: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Payment terms</span>
+              <input
+                value={manualInvoiceForm.paymentTerms}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, paymentTerms: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Delivery terms</span>
+              <input
+                value={manualInvoiceForm.deliveryTerms}
+                onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, deliveryTerms: event.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2"
+              />
+            </label>
+          </div>
+
+          <label className="block space-y-1">
+            <span className="font-bold text-slate-700">Notes</span>
+            <textarea
+              rows="2"
+              value={manualInvoiceForm.notes}
+              onChange={(event) => setManualInvoiceForm({ ...manualInvoiceForm, notes: event.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2"
+            />
+          </label>
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button type="button" variant="secondary" onClick={() => setIsManualInvoiceOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSavingManualInvoice}>
+              {isSavingManualInvoice ? <Spinner size="xs" /> : <Receipt className="mr-1.5 h-4 w-4" />}
+              Generate Invoice
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       {/* Invoice & Quotation Viewer Modal with BalumuniInvoice */}
       {viewingQuotation && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 print:p-0 print:bg-white">
@@ -425,6 +703,18 @@ export const AdminInvoicesPage = () => {
                   >
                     Quotation View
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('excel')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                      viewMode === 'excel'
+                        ? 'bg-[#217346] text-white shadow-xs'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>Excel View</span>
+                  </button>
                 </div>
               </div>
 
@@ -437,14 +727,23 @@ export const AdminInvoicesPage = () => {
               </button>
             </div>
 
-            {/* Master BalumuniInvoice Component */}
-            <BalumuniInvoice
-              data={viewingQuotation}
-              mode={viewMode}
-              onClose={() => setViewingQuotation(null)}
-              onGenerateInvoice={() => handleGenerateInvoice(viewingQuotation._id)}
-              onSendEmail={() => handleSendEmail(viewingQuotation)}
-            />
+            {viewMode === 'excel' ? (
+              <QuotationExcelViewer
+                data={viewingQuotation}
+                mode={viewingQuotation.invoiceGenerated ? 'invoice' : 'quotation'}
+                onClose={() => setViewingQuotation(null)}
+                onGenerateInvoice={() => handleGenerateInvoice(viewingQuotation._id)}
+                onSendEmail={() => handleSendEmail(viewingQuotation)}
+              />
+            ) : (
+              <BalumuniInvoice
+                data={viewingQuotation}
+                mode={viewMode}
+                onClose={() => setViewingQuotation(null)}
+                onGenerateInvoice={() => handleGenerateInvoice(viewingQuotation._id)}
+                onSendEmail={() => handleSendEmail(viewingQuotation)}
+              />
+            )}
           </div>
         </div>
       )}

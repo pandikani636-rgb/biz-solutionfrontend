@@ -26,12 +26,14 @@ import {
   DollarSign,
   X,
   Maximize2,
+  Receipt,
 } from 'lucide-react';
 import api, { getAssetUrl } from '../../services/api';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
 import { BalumuniInvoice } from '../../components/common/BalumuniInvoice';
+import { QuotationExcelViewer } from '../../components/common/QuotationExcelViewer';
 import { Pagination } from '../../components/common/Pagination';
 import { ProductsTableDropdown } from '../../components/common/ProductsTableDropdown';
 import { formatCurrency, formatDateTime, formatDate } from '../../utils/formatters';
@@ -55,9 +57,28 @@ export const AdminQuotationsPage = () => {
   const [imageSearch, setImageSearch] = useState('');
   const [zoomedImage, setZoomedImage] = useState(null);
 
-  // View / Print / PDF Modal with BalumuniInvoice (Requirement 6 & 10)
+  // View / Print / PDF / Excel Modal with BalumuniInvoice & QuotationExcelViewer
   const [viewingQuotation, setViewingQuotation] = useState(null);
-  const [viewMode, setViewMode] = useState('quotation'); // 'quotation' | 'invoice'
+  const [viewMode, setViewMode] = useState('quotation'); // 'quotation' | 'excel' | 'invoice'
+
+  // Admin Manual Invoice Modal State
+  const createDefaultManualInvoice = () => ({
+    name: '',
+    email: '',
+    phone: '',
+    companyName: '',
+    gstin: '',
+    deliveryLocation: '',
+    deliveryCharge: '0',
+    taxRate: '18',
+    paymentTerms: '7 DAYS CREDIT',
+    deliveryTerms: 'DOORSTEP TO CLIENT',
+    notes: '',
+    items: [{ description: '', partNumber: '', hsn: '8482', quantity: '1', rate: '' }],
+  });
+  const [isManualInvoiceModalOpen, setIsManualInvoiceModalOpen] = useState(false);
+  const [manualInvoiceForm, setManualInvoiceForm] = useState(createDefaultManualInvoice);
+  const [savingManualInvoice, setSavingManualInvoice] = useState(false);
 
   // Approval Modal
   const [selectedQuotation, setSelectedQuotation] = useState(null);
@@ -241,10 +262,113 @@ export const AdminQuotationsPage = () => {
     return `1/${month}/${year}`;
   };
 
-  // Open BalumuniInvoice Viewer Modal
+  // Open BalumuniInvoice / Excel Viewer Modal
   const handleOpenViewModal = (q, mode = 'quotation') => {
     setViewingQuotation(q);
     setViewMode(mode);
+  };
+
+  // Manual Invoice Creation Modal handlers
+  const handleOpenManualInvoiceModal = (quotation = null) => {
+    if (quotation) {
+      const mappedItems =
+        Array.isArray(quotation.items) && quotation.items.length > 0
+          ? quotation.items.map((it) => ({
+              description:
+                it.description ||
+                `${it.category ? it.category + ' ' : ''}${it.name || it.partNumber || 'Industrial Item'}`,
+              partNumber: it.partNumber || '',
+              hsn: it.hsn || '8482',
+              quantity: String(it.quantity || 1),
+              rate: String(it.rate || it.mrp || 0),
+            }))
+          : [
+              {
+                description: quotation.partNumber
+                  ? `${quotation.brand ? quotation.brand + ' - ' : ''}${quotation.partNumber}`
+                  : quotation.subject || 'Industrial Part',
+                partNumber: quotation.partNumber || '',
+                hsn: '8482',
+                quantity: String(quotation.quantity || 1),
+                rate: String(quotation.approvedPrice || quotation.targetPrice || 0),
+              },
+            ];
+
+      setManualInvoiceForm({
+        name: quotation.name || '',
+        email: quotation.email || '',
+        phone: quotation.phone || '',
+        companyName: quotation.companyName || '',
+        gstin: quotation.gstin || '',
+        deliveryLocation: quotation.deliveryLocation || '',
+        deliveryCharge: String(quotation.deliveryCharge || 0),
+        taxRate: String(quotation.taxRate || 18),
+        paymentTerms: quotation.paymentTerms || '7 DAYS CREDIT',
+        deliveryTerms: quotation.deliveryTerms || 'DOORSTEP TO CLIENT',
+        notes: quotation.quotationNumber ? `Manual invoice for Quotation ${quotation.quotationNumber}` : '',
+        items: mappedItems,
+      });
+    } else {
+      setManualInvoiceForm(createDefaultManualInvoice());
+    }
+    setIsManualInvoiceModalOpen(true);
+  };
+
+  const handleUpdateManualInvoiceItem = (idx, field, value) => {
+    setManualInvoiceForm((prev) => ({
+      ...prev,
+      items: prev.items.map((item, i) => (i === idx ? { ...item, [field]: value } : item)),
+    }));
+  };
+
+  const handleAddManualInvoiceItem = () => {
+    setManualInvoiceForm((prev) => ({
+      ...prev,
+      items: [...prev.items, { description: '', partNumber: '', hsn: '8482', quantity: '1', rate: '' }],
+    }));
+  };
+
+  const handleRemoveManualInvoiceItem = (idx) => {
+    setManualInvoiceForm((prev) => ({
+      ...prev,
+      items: prev.items.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleManualInvoiceSubmit = async (e) => {
+    e.preventDefault();
+    setSavingManualInvoice(true);
+    try {
+      const payload = {
+        ...manualInvoiceForm,
+        deliveryCharge: Number(manualInvoiceForm.deliveryCharge) || 0,
+        taxRate: Number(manualInvoiceForm.taxRate) || 18,
+        items: manualInvoiceForm.items.map((it) => ({
+          description: it.description.trim(),
+          partNumber: (it.partNumber || '').trim(),
+          hsn: (it.hsn || '8482').trim(),
+          quantity: Number(it.quantity) || 1,
+          rate: Number(it.rate) || 0,
+        })),
+      };
+      const res = await api.post('/enquiries/admin-invoice', payload);
+      if (res.data?.success) {
+        const createdInvoice = res.data.data;
+        setIsManualInvoiceModalOpen(false);
+        setManualInvoiceForm(createDefaultManualInvoice());
+        setViewingQuotation(createdInvoice);
+        setViewMode('invoice');
+        fetchQuotations();
+        showSuccessAlert(
+          'Manual Invoice Generated!',
+          `Invoice ${createdInvoice.invoiceNumber || ''} has been generated successfully.`
+        );
+      }
+    } catch (err) {
+      showErrorAlert('Manual Invoice Failed', err.response?.data?.message || err.message);
+    } finally {
+      setSavingManualInvoice(false);
+    }
   };
 
   // Generate Invoice from Existing Quotation (Requirement 10)
@@ -655,6 +779,15 @@ export const AdminQuotationsPage = () => {
             <Plus className="w-4 h-4" />
             <span>CREATE QUOTATION</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenManualInvoiceModal(null)}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md transition-all flex items-center gap-1.5 cursor-pointer hover:shadow-lg active:scale-95 uppercase tracking-wide"
+          >
+            <Receipt className="w-4 h-4" />
+            <span>+ MANUAL INVOICE</span>
+          </button>
         </div>
       </div>
 
@@ -825,14 +958,24 @@ export const AdminQuotationsPage = () => {
                                 {q.invoiceNumber || 'INVOICE READY'}
                               </button>
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleGenerateInvoice(q._id)}
-                                className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300 hover:bg-amber-100 hover:text-amber-900 transition-colors cursor-pointer"
-                                title="Generate official invoice from this quotation"
-                              >
-                                + Generate Invoice
-                              </button>
+                              <div className="flex flex-col items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleGenerateInvoice(q._id)}
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300 hover:bg-amber-100 hover:text-amber-900 transition-colors cursor-pointer"
+                                  title="Auto-generate official invoice from this quotation"
+                                >
+                                  + Generate Invoice
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenManualInvoiceModal(q)}
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                                  title="Customize details manually and generate invoice"
+                                >
+                                  Manual Invoice
+                                </button>
+                              </div>
                             )}
                           </td>
 
@@ -841,10 +984,10 @@ export const AdminQuotationsPage = () => {
                             {formatDate(q.createdAt)}
                           </td>
 
-                          {/* Action Buttons: View, Edit, Email (Aligned with fixed start & widths) */}
-                          <td className="py-3.5 px-4 text-left whitespace-nowrap min-w-[280px]" onClick={(e) => e.stopPropagation()}>
+                          {/* Action Buttons: View, Excel View, Edit, Email */}
+                          <td className="py-3.5 px-4 text-left whitespace-nowrap min-w-[360px]" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-start gap-2">
-                              {/* View Official Quotation Button - Fixed width so always aligned in all rows */}
+                              {/* View Official Quotation Button */}
                               <button
                                 type="button"
                                 onClick={() => handleOpenViewModal(q, 'quotation')}
@@ -855,7 +998,18 @@ export const AdminQuotationsPage = () => {
                                 <span>View</span>
                               </button>
 
-                              {/* Edit Quotation Button - Fixed width so always aligned in all rows */}
+                              {/* Excel Format View Button */}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenViewModal(q, 'excel')}
+                                className="px-3 py-1.5 rounded-xl bg-[#185C37] hover:bg-[#134a2c] text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                title="Open quotation in Excel spreadsheet format & export .xlsx"
+                              >
+                                <FileSpreadsheet className="w-3.5 h-3.5" />
+                                <span>Excel View</span>
+                              </button>
+
+                              {/* Edit Quotation Button */}
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditModal(q)}
@@ -1076,13 +1230,13 @@ export const AdminQuotationsPage = () => {
         </div>
       )}
 
-      {/* VIEW MODAL: BALUMUNI INVOICE & QUOTATION (Requirement 6 & 10) */}
+      {/* VIEW MODAL: BALUMUNI INVOICE, QUOTATION & EXCEL FORMAT VIEW */}
       {viewingQuotation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto animate-fadeIn">
-          <div className="relative w-full max-w-4xl my-auto">
+          <div className={`relative w-full ${viewMode === 'excel' ? 'max-w-6xl' : 'max-w-4xl'} my-auto`}>
             {/* View Mode Switcher Header */}
-            <div className="bg-slate-900 text-white px-6 py-3 rounded-t-3xl flex items-center justify-between border-b border-slate-800">
-              <div className="flex items-center gap-3">
+            <div className="bg-slate-900 text-white px-6 py-3 rounded-t-3xl flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 print:hidden">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="text-xs font-black uppercase tracking-wider text-amber-400">
                   DOCUMENT VIEWER:
                 </span>
@@ -1090,13 +1244,25 @@ export const AdminQuotationsPage = () => {
                   <button
                     type="button"
                     onClick={() => setViewMode('quotation')}
-                    className={`px-3 py-1 rounded-lg text-xs font-black transition-colors ${
+                    className={`px-3 py-1 rounded-lg text-xs font-black transition-colors cursor-pointer ${
                       viewMode === 'quotation'
                         ? 'bg-amber-500 text-slate-950'
                         : 'text-slate-300 hover:text-white'
                     }`}
                   >
-                    QUOTATION
+                    QUOTATION PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('excel')}
+                    className={`px-3 py-1 rounded-lg text-xs font-black transition-colors flex items-center gap-1.5 cursor-pointer ${
+                      viewMode === 'excel'
+                        ? 'bg-[#217346] text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>EXCEL FORMAT VIEW</span>
                   </button>
                   <button
                     type="button"
@@ -1107,7 +1273,7 @@ export const AdminQuotationsPage = () => {
                         setViewMode('invoice');
                       }
                     }}
-                    className={`px-3 py-1 rounded-lg text-xs font-black transition-colors ${
+                    className={`px-3 py-1 rounded-lg text-xs font-black transition-colors cursor-pointer ${
                       viewMode === 'invoice'
                         ? 'bg-emerald-600 text-white'
                         : 'text-slate-300 hover:text-white'
@@ -1127,17 +1293,235 @@ export const AdminQuotationsPage = () => {
               </button>
             </div>
 
-            {/* Master BalumuniInvoice Component */}
-            <BalumuniInvoice
-              data={viewingQuotation}
-              mode={viewMode}
-              onClose={() => setViewingQuotation(null)}
-              onGenerateInvoice={() => handleGenerateInvoice(viewingQuotation._id)}
-              onSendEmail={() => handleSendEmail(viewingQuotation)}
-            />
+            {viewMode === 'excel' ? (
+              <QuotationExcelViewer
+                data={viewingQuotation}
+                mode={viewingQuotation.invoiceGenerated ? 'invoice' : 'quotation'}
+                onClose={() => setViewingQuotation(null)}
+                onGenerateInvoice={() => handleGenerateInvoice(viewingQuotation._id)}
+                onSendEmail={() => handleSendEmail(viewingQuotation)}
+              />
+            ) : (
+              <BalumuniInvoice
+                data={viewingQuotation}
+                mode={viewMode}
+                onClose={() => setViewingQuotation(null)}
+                onGenerateInvoice={() => handleGenerateInvoice(viewingQuotation._id)}
+                onSendEmail={() => handleSendEmail(viewingQuotation)}
+              />
+            )}
           </div>
         </div>
       )}
+
+      {/* MANUAL INVOICE GENERATION MODAL */}
+      <Modal
+        isOpen={isManualInvoiceModalOpen}
+        onClose={() => setIsManualInvoiceModalOpen(false)}
+        title="GENERATE MANUAL TAX INVOICE"
+        maxWidth="max-w-4xl"
+      >
+        <form onSubmit={handleManualInvoiceSubmit} className="space-y-5 text-xs">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Customer / Party Name *</span>
+              <input
+                required
+                value={manualInvoiceForm.name}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, name: e.target.value })}
+                placeholder="e.g. Senthil Kumar"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Email (optional)</span>
+              <input
+                type="email"
+                value={manualInvoiceForm.email}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, email: e.target.value })}
+                placeholder="client@company.com"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Phone</span>
+              <input
+                value={manualInvoiceForm.phone}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, phone: e.target.value })}
+                placeholder="+91 98765 43210"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Company Name</span>
+              <input
+                value={manualInvoiceForm.companyName}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, companyName: e.target.value })}
+                placeholder="Sri Lakshmi Textiles"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">GSTIN</span>
+              <input
+                value={manualInvoiceForm.gstin}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, gstin: e.target.value })}
+                placeholder="33XXXXX0000X1Z5"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono uppercase"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Delivery Location</span>
+              <input
+                value={manualInvoiceForm.deliveryLocation}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, deliveryLocation: e.target.value })}
+                placeholder="Srivilliputtur / Madurai"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+              />
+            </label>
+          </div>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="font-black text-navy uppercase">Invoice Items</h4>
+              <button
+                type="button"
+                onClick={handleAddManualInvoiceItem}
+                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-bold text-primary hover:bg-blue-100 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Item
+              </button>
+            </div>
+            {manualInvoiceForm.items.map((item, idx) => (
+              <div key={idx} className="grid grid-cols-1 items-end gap-2 rounded-2xl border border-slate-200 p-3 sm:grid-cols-12">
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="font-bold text-slate-700">Part #</span>
+                  <input
+                    value={item.partNumber || ''}
+                    onChange={(e) => handleUpdateManualInvoiceItem(idx, 'partNumber', e.target.value)}
+                    placeholder="C-98"
+                    className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-4">
+                  <span className="font-bold text-slate-700">Description *</span>
+                  <input
+                    required
+                    value={item.description}
+                    onChange={(e) => handleUpdateManualInvoiceItem(idx, 'description', e.target.value)}
+                    placeholder="Item description"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-1">
+                  <span className="font-bold text-slate-700">HSN</span>
+                  <input
+                    value={item.hsn}
+                    onChange={(e) => handleUpdateManualInvoiceItem(idx, 'hsn', e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-2 py-2 font-mono"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="font-bold text-slate-700">Qty *</span>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    required
+                    value={item.quantity}
+                    onChange={(e) => handleUpdateManualInvoiceItem(idx, 'quantity', e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="font-bold text-slate-700">Unit Rate (₹) *</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={item.rate}
+                    onChange={(e) => handleUpdateManualInvoiceItem(idx, 'rate', e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveManualInvoiceItem(idx)}
+                  disabled={manualInvoiceForm.items.length === 1}
+                  className="justify-self-start rounded-lg p-2 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 sm:col-span-1 cursor-pointer"
+                  title="Remove item"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </section>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Delivery Charge (₹)</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={manualInvoiceForm.deliveryCharge}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, deliveryCharge: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Tax Rate (%)</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                value={manualInvoiceForm.taxRate}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, taxRate: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Payment Terms</span>
+              <input
+                value={manualInvoiceForm.paymentTerms}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, paymentTerms: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700">Delivery Terms</span>
+              <input
+                value={manualInvoiceForm.deliveryTerms}
+                onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, deliveryTerms: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2"
+              />
+            </label>
+          </div>
+
+          <label className="block space-y-1">
+            <span className="font-bold text-slate-700">Notes</span>
+            <textarea
+              rows="2"
+              value={manualInvoiceForm.notes}
+              onChange={(e) => setManualInvoiceForm({ ...manualInvoiceForm, notes: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2"
+            />
+          </label>
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button type="button" variant="secondary" onClick={() => setIsManualInvoiceModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={savingManualInvoice} className="bg-emerald-600 hover:bg-emerald-700 text-white font-black">
+              {savingManualInvoice ? <Spinner size="xs" /> : <Receipt className="mr-1.5 h-4 w-4" />}
+              Generate Manual Invoice
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* EDIT QUOTATION MODAL (Requirement 6) */}
       {isEditModalOpen && (

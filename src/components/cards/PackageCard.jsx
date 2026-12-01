@@ -24,6 +24,10 @@ export const PackageCard = ({
           : 'border-slate-200 bg-white hover:border-slate-300 shadow-sm'
       }`}
     >
+
+      
+
+      
       {isPopular && (
         <div className="absolute -top-3 left-1/2 -translate-x-1/2">
           <span className="bg-accent text-darkText text-xs font-bold px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
@@ -31,6 +35,7 @@ export const PackageCard = ({
           </span>
         </div>
       )}
+
 
       <div>
         <div className="flex justify-between items-start">
@@ -102,6 +107,8 @@ export const PackageCard = ({
         )}
       </div>
 
+        
+
       {/* Select CTA */}
       <div className="mt-6 pt-4">
         <Button
@@ -115,3 +122,5 @@ export const PackageCard = ({
     </div>
   );
 };
+
+

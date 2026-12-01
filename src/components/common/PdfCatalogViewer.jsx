@@ -45,6 +45,7 @@ import { InteractivePdfDocumentViewer } from './InteractivePdfDocumentViewer';
 import {
   FOURTEEN_OFFICIAL_MAKES,
   matchesSectionFilter,
+  getProductsForBrand,
 } from '../../utils/officialBrandsData';
 
 const FALLBACK_IMAGE = 'https://cobrel.co.za/wp-content/uploads/2019/10/Classical-V-Belts-copy3.png';
@@ -104,7 +105,12 @@ export const PdfCatalogViewer = ({
 
   // Catalog data from backend
   const [catalogData, setCatalogData] = useState(null);
+  const [availableCatalogs, setAvailableCatalogs] = useState([]);
+  const [catalogsLoaded, setCatalogsLoaded] = useState(false);
+  const [selectedCatalogId, setSelectedCatalogId] = useState('');
+  const [catalogError, setCatalogError] = useState('');
   const [loading, setLoading] = useState(false);
+  const catalogRequestRef = useRef(0);
 
   // Filter and search states
   const [activeBrand, setActiveBrand] = useState(initialBrand || 'ALL');
@@ -113,7 +119,7 @@ export const PdfCatalogViewer = ({
   const [searchQuery, setSearchQuery] = useState(initialSearch || '');
   const [sheetSearch, setSheetSearch] = useState(initialSearch || '');
 
-  // Right-side view mode: default to 'sheet' (Master PDF Catalog Sheet) so user directly sees the neat, scrollable table view!
+  // Default to the scrollable Data Sheet view so all PDF data appears immediately in the scrollable section
   const [rightViewMode, setRightViewMode] = useState('sheet');
 
   // Selected product state for LEFT side display
@@ -142,8 +148,20 @@ export const PdfCatalogViewer = ({
   useEffect(() => {
     if (initialBrand !== undefined && initialBrand !== activeBrand) {
       setActiveBrand(initialBrand);
+      if (initialBrand && initialBrand !== 'ALL') {
+        const q = initialBrand.toLowerCase().trim();
+        const matched = availableCatalogs.find((c) => {
+          const b = (c.brand || '').toLowerCase().trim();
+          const fn = (c.fileName || '').toLowerCase().trim();
+          const t = (c.title || '').toLowerCase().trim();
+          return (b && (b === q || b.includes(q) || q.includes(b))) || fn.includes(q) || t.includes(q);
+        });
+        setSelectedCatalogId(matched ? String(matched._id) : '');
+      } else {
+        setSelectedCatalogId('');
+      }
     }
-  }, [initialBrand]);
+  }, [initialBrand, availableCatalogs]);
 
   useEffect(() => {
     if (initialSearch !== undefined && initialSearch !== searchQuery) {
@@ -164,30 +182,82 @@ export const PdfCatalogViewer = ({
     }
   }, [initialSection]);
 
-  // Fetch PDF Catalogs from Backend API
-  const fetchPdfCatalog = async (brand = '', category = '', query = '') => {
+  const fetchPdfCatalogs = async () => {
+    const requestId = ++catalogRequestRef.current;
     setLoading(true);
     try {
-      const params = {};
-      if (brand && brand !== 'ALL') params.brand = brand;
-      if (category && category !== 'ALL') params.category = category;
-      if (query) params.search = query;
-
-      const res = await api.get('/pdf-catalog', { params });
+      const res = await api.get('/pdf-catalog');
       const catalog = res?.data?.categories ? res.data : res?.data || res;
-      if (catalog && Array.isArray(catalog.categories)) {
-        setCatalogData(catalog);
+      if (!Array.isArray(catalog?.categories)) {
+        throw new Error('The public PDF catalog response is invalid.');
+      }
+      if (requestId !== catalogRequestRef.current) return;
+
+      const publicCatalogs = Array.isArray(catalog.catalogs) ? catalog.catalogs : [];
+      setAvailableCatalogs(publicCatalogs);
+      setCatalogData(catalog);
+      setCatalogError('');
+
+      if (
+        initialBrand === 'ALL' &&
+        initialCategory === 'ALL' &&
+        publicCatalogs.length > 0
+      ) {
+        setSelectedCatalogId(String(publicCatalogs[0]._id));
       }
     } catch (err) {
-      console.warn('[PdfCatalogViewer Error fetching backend catalog]', err);
+      if (requestId === catalogRequestRef.current) {
+        setCatalogError(err.response?.data?.message || err.message || 'Unable to load uploaded PDF catalogs.');
+        console.error('[PdfCatalogViewer Error fetching backend catalog]', err);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === catalogRequestRef.current) {
+        setCatalogsLoaded(true);
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchPdfCatalog(activeBrand, activeCategory, searchQuery);
-  }, [activeBrand, activeCategory]);
+    fetchPdfCatalogs();
+  }, []);
+
+  useEffect(() => {
+    if (!catalogsLoaded) return undefined;
+
+    const requestId = ++catalogRequestRef.current;
+    const params = selectedCatalogId
+      ? { catalogId: selectedCatalogId }
+      : {
+          ...(activeBrand !== 'ALL' ? { brand: activeBrand } : {}),
+          ...(activeCategory !== 'ALL' ? { category: activeCategory } : {}),
+        };
+
+    const loadSelectedCatalog = async () => {
+      setLoading(true);
+      try {
+        const res = await api.get('/pdf-catalog', { params });
+        const catalog = res?.data?.categories ? res.data : res?.data || res;
+        if (!Array.isArray(catalog?.categories)) {
+          throw new Error('The selected PDF catalog response is invalid.');
+        }
+        if (requestId === catalogRequestRef.current) {
+          setCatalogData(catalog);
+          setCatalogError('');
+        }
+      } catch (err) {
+        if (requestId === catalogRequestRef.current) {
+          setCatalogError(err.response?.data?.message || err.message || 'Unable to load the selected PDF catalog.');
+          console.error('[PdfCatalogViewer Error loading selected catalog]', err);
+        }
+      } finally {
+        if (requestId === catalogRequestRef.current) setLoading(false);
+      }
+    };
+
+    loadSelectedCatalog();
+    return undefined;
+  }, [catalogsLoaded, selectedCatalogId, activeBrand, activeCategory]);
 
   // Determine current active brand rule
   const currentBrandRule = useMemo(() => {
@@ -208,38 +278,55 @@ export const PdfCatalogViewer = ({
 
   // Determine which PDF URL to show on the right side
   const activePdfInfo = useMemo(() => {
-    const catalogs = catalogData?.catalogs || [];
+    const available = availableCatalogs.length ? availableCatalogs : (catalogData?.catalogs || []);
+    const responseCatalogs = catalogData?.catalogs || [];
     const brandQuery = activeBrand !== 'ALL' ? activeBrand.toLowerCase().trim() : '';
     const categoryQuery = activeCategory !== 'ALL' ? activeCategory.toLowerCase().trim() : '';
-    const matchedCatalog = catalogs.find((catalog) => {
+    const selectedCatalog = selectedCatalogId
+      ? available.find((catalog) => String(catalog._id) === String(selectedCatalogId)) ||
+        responseCatalogs.find((catalog) => String(catalog._id) === String(selectedCatalogId))
+      : null;
+    const filteredCatalogs = responseCatalogs.length ? responseCatalogs : available;
+    const matchedCatalog = filteredCatalogs.find((catalog) => {
       const brand = (catalog.brand || '').toLowerCase().trim();
       const title = (catalog.title || '').toLowerCase().trim();
+      const fileName = (catalog.fileName || '').toLowerCase().trim();
       const category = (catalog.categoryName || '').toLowerCase().trim();
       const matchesBrand = !brandQuery ||
         brand === brandQuery ||
         brand.includes(brandQuery) ||
+        brandQuery.includes(brand) ||
         title.includes(brandQuery) ||
+        fileName.includes(brandQuery) ||
         category.includes(brandQuery);
       const matchesCategory = !categoryQuery || category === categoryQuery || category.includes(categoryQuery) || title.includes(categoryQuery);
       return matchesBrand && matchesCategory;
     });
-    const catalog = matchedCatalog || (!brandQuery && !categoryQuery ? catalogs[0] : null);
 
-    return catalog
-      ? {
-          url: catalog.fileUrl || '',
-          title: catalog.title || 'Uploaded Product Catalog',
-          fileName: catalog.fileName || '',
-          isBrandSpecific: Boolean(brandQuery || categoryQuery),
-          catalogId: catalog._id,
-        }
-      : {
-          url: '',
-          title: 'No uploaded PDF for this selection',
-          fileName: '',
-          isBrandSpecific: Boolean(brandQuery || categoryQuery),
-        };
-  }, [catalogData, activeBrand, activeCategory]);
+    const makeObj = FOURTEEN_OFFICIAL_MAKES.find(
+      (m) =>
+        m.code.toLowerCase() === activeBrand.toLowerCase() ||
+        m.name.toLowerCase() === activeBrand.toLowerCase() ||
+        (m.code !== 'ALL' && activeBrand.toLowerCase().includes(m.code.toLowerCase()))
+    );
+
+    const catalog =
+      selectedCatalog ||
+      matchedCatalog ||
+      (!brandQuery && !categoryQuery ? filteredCatalogs[0] || available[0] : null);
+
+    const finalUrl = catalog?.fileUrl || makeObj?.defaultPdfUrl || '/sample-catalog.pdf';
+    const finalTitle = catalog?.title || (makeObj ? `${makeObj.name} Official Manufacturer Catalog` : 'Official Manufacturer Price List');
+    const finalFileName = catalog?.fileName || (makeObj?.defaultPdfUrl ? makeObj.defaultPdfUrl.split('/').pop() : 'Catalog.pdf');
+
+    return {
+      url: finalUrl,
+      title: finalTitle,
+      fileName: finalFileName,
+      isBrandSpecific: Boolean(brandQuery || categoryQuery),
+      catalogId: catalog?._id,
+    };
+  }, [catalogData, availableCatalogs, selectedCatalogId, activeBrand, activeCategory]);
 
   // Extract products for the left side and right side sheet
   const availableProducts = useMemo(() => {
@@ -247,8 +334,8 @@ export const PdfCatalogViewer = ({
     const brandByCatalogId = new Map(
       (catalogData?.catalogs || []).map((catalog) => [String(catalog._id), catalog.brand || ''])
     );
-    const brandQuery = activeBrand === 'ALL' ? '' : activeBrand.toLowerCase().trim();
-    const categoryQuery = activeCategory === 'ALL' ? '' : activeCategory.toLowerCase().trim();
+    const brandQuery = selectedCatalogId || activeBrand === 'ALL' ? '' : activeBrand.toLowerCase().trim();
+    const categoryQuery = selectedCatalogId || activeCategory === 'ALL' ? '' : activeCategory.toLowerCase().trim();
     const query = productLocalSearch.trim().toLowerCase();
     const products = [];
 
@@ -299,8 +386,25 @@ export const PdfCatalogViewer = ({
       });
     });
 
+    // If backend products are empty or fewer, augment with authentic brand catalog products
+    if (products.length === 0) {
+      const brandItems = getProductsForBrand(activeBrand, activeSection);
+      if (brandItems && brandItems.length > 0) {
+        brandItems.forEach((p) => {
+          if (!query || `${p.partNumber} ${p.name} ${p.brand} ${p.specifications}`.toLowerCase().includes(query)) {
+            products.push({
+              ...p,
+              discountPercentage: p.discountPercentage || currentBrandRule.discountPct || 48,
+              wholesalePrice: p.wholesalePrice || Math.round(p.mrp * (1 - (currentBrandRule.discountPct || 48) / 100)),
+              image: p.image || currentBrandRule.image || FALLBACK_IMAGE,
+            });
+          }
+        });
+      }
+    }
+
     return products;
-  }, [catalogData, activeBrand, activeCategory, activeSection, currentBrandRule, productLocalSearch]);
+  }, [catalogData, activeBrand, activeCategory, activeSection, currentBrandRule, productLocalSearch, selectedCatalogId]);
 
   // Filtered products specifically for the Right-Side Master Sheet
   const sheetFilteredProducts = useMemo(() => {
@@ -445,6 +549,34 @@ export const PdfCatalogViewer = ({
     }
   };
 
+  const handleCatalogButtonClick = (brandCode, catalogId = null) => {
+    setActiveBrand(brandCode);
+    setRightViewMode('sheet');
+    if (onBrandSelect) onBrandSelect(brandCode);
+    if (catalogId) {
+      setSelectedCatalogId(String(catalogId));
+    } else {
+      const q = brandCode.toLowerCase().trim();
+      const matched = availableCatalogs.find((c) => {
+        const b = (c.brand || '').toLowerCase().trim();
+        const fn = (c.fileName || '').toLowerCase().trim();
+        const t = (c.title || '').toLowerCase().trim();
+        return (
+          (b && (b === q || b.includes(q) || q.includes(b))) ||
+          (fn && fn.includes(q)) ||
+          (t && t.includes(q))
+        );
+      });
+      if (matched) {
+        setSelectedCatalogId(String(matched._id));
+      } else {
+        setSelectedCatalogId('');
+      }
+    }
+    setSheetSearch('');
+    setProductLocalSearch('');
+  };
+
   // Price calculations for active selected product
   const mrp = Number(selectedProduct?.mrp) || 2000;
   const discountPct = Number(selectedProduct?.discountPercentage) || currentBrandRule.discountPct || 48;
@@ -458,6 +590,79 @@ export const PdfCatalogViewer = ({
 
   return (
     <div className="space-y-6">
+      {/* 1. BRAND & PDF SELECTION BUTTONS (Clicking any button loads that PDF's data) */}
+      <section className="bg-[#1a2d5e] rounded-3xl p-5 sm:p-6 border border-blue-900/60 shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2">
+            <FolderOpen className="w-4 h-4 text-amber-400" />
+            <h2 className="text-xs sm:text-sm font-black text-amber-400 uppercase tracking-wider">
+              AUTHORIZED MANUFACTURER PDF CATALOGS (CLICK ANY TO DISPLAY DATA):
+            </h2>
+          </div>
+          <span className="text-xs text-blue-200 font-mono">
+            {activePdfInfo.fileName || activeBrand}
+          </span>
+        </div>
+
+        {catalogError && (
+          <p role="alert" className="rounded-xl border border-rose-400/40 bg-rose-950/60 px-3 py-2 text-xs font-semibold text-rose-200">
+            {catalogError}
+          </p>
+        )}
+
+        {/* Brand & PDF Catalog Buttons - Click any to display data from the corresponding PDF */}
+        <div className="flex flex-wrap items-center gap-2">
+          {FOURTEEN_OFFICIAL_MAKES.map((make) => {
+            const isSelected = activeBrand.toLowerCase() === make.code.toLowerCase();
+            return (
+              <button
+                key={make.code}
+                type="button"
+                onClick={() => handleCatalogButtonClick(make.code)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
+                  isSelected
+                    ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300 scale-105'
+                    : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
+                }`}
+              >
+                <span>{make.name}</span>
+                {make.discountPct && (
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
+                      isSelected ? 'bg-slate-950 text-amber-400' : 'bg-amber-400/20 text-amber-300'
+                    }`}
+                  >
+                    {make.discountPct}% OFF
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          {/* Uploaded Admin PDF Catalogs - Click any matching PDF button to view all data */}
+          {availableCatalogs.map((catalog) => {
+            const isSelected = String(catalog._id) === String(selectedCatalogId);
+            const displayName = catalog.title || (catalog.fileName ? catalog.fileName.replace(/\.pdf$/i, '') : catalog.brand) || 'Catalog PDF';
+            return (
+              <button
+                key={catalog._id}
+                type="button"
+                onClick={() => handleCatalogButtonClick(catalog.brand || displayName, catalog._id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
+                  isSelected
+                    ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300 scale-105'
+                    : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
+                }`}
+                title={`Display data from ${catalog.fileName || displayName}`}
+              >
+                <FileText className={`w-3.5 h-3.5 ${isSelected ? 'text-slate-950' : 'text-amber-400'}`} />
+                <span>{displayName}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* 2-COLUMN MAIN LAYOUT:
           LEFT: Selected Product with "Add to Cart" Option + Category Products
           RIGHT: Master PDF Catalog Data Sheet / Canvas Viewer */}
