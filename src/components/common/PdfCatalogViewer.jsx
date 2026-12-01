@@ -1554,30 +1554,116 @@ export const PdfCatalogViewer = ({
                   </div>
                 </div>
 
-                {/* Full Scrollable Table in Light Theme */}
+                {/* Full Vertical-Scroll Table in Light Theme (Zero Horizontal Scroll) */}
                 <div
-                  className="overflow-x-auto overflow-y-auto max-h-[720px] select-text bg-white"
+                  className="overflow-y-auto overflow-x-hidden max-h-[720px] select-text bg-white"
                   style={{ scrollbarWidth: 'thin', scrollbarColor: '#94a3b8 #f1f5f9' }}
                 >
-                  <table className="w-full text-left border-collapse text-xs">
+                  {/* Mobile & Narrow Screen Card View (< md) - Zero Horizontal Scroll */}
+                  <div className="md:hidden divide-y divide-slate-100">
+                    {sheetFilteredProducts.length === 0 ? (
+                      <div className="py-12 px-4 text-center text-xs text-slate-400">
+                        No products match "{sheetSearch}". Try searching for another part number or brand.
+                      </div>
+                    ) : (
+                      sheetFilteredProducts.map((p, idx) => {
+                        const isSelected = selectedProduct?.partNumber === p.partNumber;
+                        return (
+                          <div
+                            key={`sheet-card-${p.partNumber}-${idx}`}
+                            onClick={() => handleSelectProduct(p)}
+                            className={`p-3.5 space-y-2 cursor-pointer transition-all ${
+                              isSelected
+                                ? 'bg-blue-50/90 border-l-4 border-primary'
+                                : 'hover:bg-slate-50/80'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-[10px] font-mono text-slate-400">#{idx + 1}</span>
+                                  <span className={`font-mono font-black text-xs break-all ${isSelected ? 'text-primary' : 'text-slate-900'}`}>
+                                    <HighlightText text={p.partNumber} highlight={sheetSearch} />
+                                  </span>
+                                  {isSelected && (
+                                    <span className="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-md">
+                                      Active
+                                    </span>
+                                  )}
+                                  <span className="bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 rounded-full">
+                                    {p.discountPercentage}% OFF
+                                  </span>
+                                </div>
+                                <p className="font-bold text-slate-900 text-xs mt-1">
+                                  <HighlightText text={p.name} highlight={sheetSearch} />
+                                </p>
+                                <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                                  <HighlightText text={p.specifications || p.description || 'Precision B2B Industrial Standard'} highlight={sheetSearch} />
+                                </p>
+                                <p className="text-[10px] text-slate-500 mt-0.5">
+                                  <HighlightText text={`${p.brand} • ${p.dimensions || p.section || p.categoryName}`} highlight={sheetSearch} />
+                                </p>
+                              </div>
+
+                              <div className="text-right shrink-0">
+                                <span className="font-mono font-black text-emerald-700 text-sm block">
+                                  {formatCurrency(p.wholesalePrice)}
+                                </span>
+                                <span className="font-mono text-[11px] text-slate-400 line-through block">
+                                  {formatCurrency(p.mrp)}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                              {isSelected ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-800 bg-emerald-50 border border-emerald-300 px-2.5 py-1 rounded-xl">
+                                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>Selected</span>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectProduct(p)}
+                                  className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-amber-400 hover:text-slate-950 text-slate-800 text-xs font-bold border border-slate-300 cursor-pointer"
+                                >
+                                  Select
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleAddToCart(p, 1)}
+                                className="px-3 py-1 rounded-xl bg-primary hover:bg-blue-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                                <span>Add</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Desktop Table View (md+) - Fits 100% width with Zero Horizontal Scroll */}
+                  <table className="hidden md:table w-full table-fixed text-left border-collapse text-xs">
                     {/* Sticky Table Header */}
-                    <thead className="sticky top-0 bg-slate-100 text-slate-700 uppercase text-[10px] font-black tracking-wider border-b border-slate-200 z-10 shadow-xs">
+                    <thead className="sticky top-0 bg-slate-100 text-slate-700 uppercase text-[10px] font-black tracking-wider border-b border-slate-200 z-10 shadow-sm">
                       <tr>
-                        <th className="py-3 px-3 w-10 text-center">#</th>
-                        <th className="py-3 px-4 min-w-[140px]">Part Number</th>
-                        <th className="py-3 px-4 min-w-[220px]">Product &amp; Technical Specifications</th>
-                        <th className="py-3 px-4 min-w-[130px] hidden md:table-cell">Dimensions / Series</th>
-                        <th className="py-3 px-4 text-right min-w-[90px]">List MRP</th>
-                        <th className="py-3 px-3 text-center min-w-[70px]">Discount</th>
-                        <th className="py-3 px-4 text-right min-w-[100px]">Wholesale Rate</th>
-                        <th className="py-3 px-3 text-center min-w-[100px]">Action</th>
+                        <th className="py-3 px-2 w-[5%] text-center">#</th>
+                        <th className="py-3 px-2.5 w-[20%]">Part Number</th>
+                        <th className="py-3 px-2.5 w-[31%]">Product &amp; Specs</th>
+                        <th className="py-3 px-2 w-[10%] text-right">MRP</th>
+                        <th className="py-3 px-1.5 w-[9%] text-center">Disc.</th>
+                        <th className="py-3 px-2 w-[11%] text-right">Rate</th>
+                        <th className="py-3 px-2 w-[14%] text-center">Action</th>
                       </tr>
                     </thead>
 
                     <tbody className="divide-y divide-slate-100 font-sans bg-white">
                       {sheetFilteredProducts.length === 0 ? (
                         <tr>
-                          <td colSpan="8" className="py-16 text-center text-slate-400">
+                          <td colSpan="7" className="py-16 text-center text-slate-400">
                             No products match "{sheetSearch}". Try searching for another part number or brand.
                           </td>
                         </tr>
@@ -1590,77 +1676,77 @@ export const PdfCatalogViewer = ({
                               onClick={() => handleSelectProduct(p)}
                               className={`group cursor-pointer transition-all duration-150 ${
                                 isSelected
-                                  ? 'bg-blue-50/90 text-navy font-semibold ring-2 ring-inset ring-primary/40 shadow-xs border-l-4 border-primary'
+                                  ? 'bg-blue-50/90 text-navy font-semibold ring-2 ring-inset ring-primary/40 shadow-sm border-l-4 border-primary'
                                   : 'hover:bg-slate-50/80 text-slate-800'
                               }`}
                             >
                               {/* S.No */}
-                              <td className="py-3 px-3 text-center font-mono text-[11px] text-slate-400">
+                              <td className="py-3 px-2 text-center font-mono text-[11px] text-slate-400 align-top">
                                 {idx + 1}
                               </td>
 
-                              {/* Part Number with Search Highlight */}
-                              <td className="py-3 px-4">
-                                <div className="flex items-center gap-2">
-                                  <span className={`font-mono font-black text-xs ${isSelected ? 'text-primary' : 'text-slate-900 group-hover:text-primary transition-colors'}`}>
+                              {/* Part Number with Brand & Section */}
+                              <td className="py-3 px-2.5 align-top break-words">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span className={`font-mono font-black text-xs break-all ${isSelected ? 'text-primary' : 'text-slate-900 group-hover:text-primary transition-colors'}`}>
                                     <HighlightText text={p.partNumber} highlight={sheetSearch} />
                                   </span>
                                   {isSelected && (
-                                    <span className="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.2 rounded-md shadow-2xs">
+                                    <span className="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-md">
                                       Active
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-[10px] text-slate-500 block truncate">
+                                <span className="text-[10px] text-slate-500 block mt-0.5 leading-tight break-words">
                                   <HighlightText text={`${p.brand} • ${p.section || p.categoryName}`} highlight={sheetSearch} />
                                 </span>
                               </td>
 
-                              {/* Description & Specifications with Search Highlight */}
-                              <td className="py-3 px-4">
+                              {/* Description, Specifications & Dimensions/Series */}
+                              <td className="py-3 px-2.5 align-top break-words">
                                 <p className="font-bold text-slate-900 text-xs leading-snug">
                                   <HighlightText text={p.name} highlight={sheetSearch} />
                                 </p>
                                 <p className="text-[11px] text-slate-500 font-mono mt-0.5 line-clamp-2">
                                   <HighlightText text={p.specifications || p.description || 'Precision B2B Industrial Standard'} highlight={sheetSearch} />
                                 </p>
-                              </td>
-
-                              {/* Dimensions / Series with Search Highlight */}
-                              <td className="py-3 px-4 font-mono text-[11px] text-slate-600 hidden md:table-cell">
-                                <HighlightText text={p.dimensions || p.section || '-'} highlight={sheetSearch} />
+                                {(p.dimensions || p.section) && (
+                                  <span className="inline-block mt-1 text-[10px] font-mono text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 break-words">
+                                    <HighlightText text={p.dimensions || p.section} highlight={sheetSearch} />
+                                  </span>
+                                )}
                               </td>
 
                               {/* Admin PDF List MRP */}
-                              <td className="py-3 px-4 text-right font-mono text-slate-400 line-through">
+                              <td className="py-3 px-2 text-right font-mono text-[11px] text-slate-400 line-through align-top whitespace-nowrap">
                                 {formatCurrency(p.mrp)}
                               </td>
 
                               {/* Authorized Discount */}
-                              <td className="py-3 px-3 text-center">
-                                <span className="bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 rounded-full inline-block">
-                                  {p.discountPercentage}% OFF
+                              <td className="py-3 px-1.5 text-center align-top">
+                                <span className="bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] px-1.5 py-0.5 rounded-full inline-block whitespace-nowrap">
+                                  {p.discountPercentage}%
                                 </span>
                               </td>
 
                               {/* Net Wholesale Rate */}
-                              <td className="py-3 px-4 text-right font-mono font-black text-emerald-700 text-xs sm:text-sm">
+                              <td className="py-3 px-2 text-right font-mono font-black text-emerald-700 text-xs sm:text-[13px] align-top whitespace-nowrap">
                                 {formatCurrency(p.wholesalePrice)}
                               </td>
 
                               {/* Action Buttons */}
-                              <td className="py-3 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                                <div className="flex items-center justify-center gap-1.5">
+                              <td className="py-3 px-2 text-center align-top" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex flex-col items-stretch gap-1.5">
                                   {isSelected ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-1 rounded-xl shadow-2xs">
-                                      <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                                    <span className="inline-flex items-center justify-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-1 rounded-lg whitespace-nowrap">
+                                      <CheckCircle className="w-3 h-3 text-emerald-600 shrink-0" />
                                       <span>Selected</span>
                                     </span>
                                   ) : (
                                     <button
                                       type="button"
                                       onClick={() => handleSelectProduct(p)}
-                                      className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-amber-400 hover:text-slate-950 text-slate-800 text-xs font-bold transition-all border border-slate-300 cursor-pointer shadow-2xs"
+                                      className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-amber-400 hover:text-slate-950 text-slate-800 text-[11px] font-bold transition-all border border-slate-300 cursor-pointer whitespace-nowrap"
                                     >
                                       Select
                                     </button>
@@ -1669,10 +1755,10 @@ export const PdfCatalogViewer = ({
                                   <button
                                     type="button"
                                     onClick={() => handleAddToCart(p, 1)}
-                                    className="px-2 py-1 rounded-xl bg-primary hover:bg-blue-700 text-white text-[11px] font-black transition-all shadow-xs flex items-center gap-1 cursor-pointer"
+                                    className="px-2 py-1 rounded-lg bg-primary hover:bg-blue-700 text-white text-[11px] font-black transition-all shadow-sm flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
                                     title="Add 1 to Cart"
                                   >
-                                    <Plus className="w-3 h-3" />
+                                    <Plus className="w-3 h-3 shrink-0" />
                                     <span>Add</span>
                                   </button>
                                 </div>

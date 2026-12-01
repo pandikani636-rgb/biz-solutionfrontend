@@ -404,17 +404,17 @@ export const PriceListPage = () => {
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto max-h-[600px] scrollbar-thin">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-y-auto overflow-x-hidden max-h-[600px] scrollbar-thin">
+          <table className="w-full table-fixed text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-sm text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200 shadow-2xs">
               <tr>
-                <th className="py-3 px-4">Make</th>
-                <th className="py-3 px-4">Part / Code</th>
-                <th className="py-3 px-4">Section / Description</th>
-                <th className="py-3 px-4 text-right">List MRP</th>
-                <th className="py-3 px-4 text-right">Net Wholesale</th>
-                <th className="py-3 px-4 text-center">Delivery</th>
-                <th className="py-3 px-4 text-center">Action</th>
+                <th className="py-3 px-3 w-[12%]">Make</th>
+                <th className="py-3 px-3 w-[16%]">Part / Code</th>
+                <th className="py-3 px-3 w-[28%]">Section / Description</th>
+                <th className="py-3 px-3 w-[11%] text-right">List MRP</th>
+                <th className="py-3 px-3 w-[12%] text-right">Net Wholesale</th>
+                <th className="py-3 px-2 w-[10%] text-center">Delivery</th>
+                <th className="py-3 px-2 w-[10%] text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -423,24 +423,24 @@ export const PriceListPage = () => {
                 const netPrice = p.discountPrice || p.basePrice;
                 return (
                   <tr key={p._id} className="hover:bg-slate-50 transition-smooth">
-                    <td className="py-3.5 px-4 font-black text-navy">{p.brand}</td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-primary">{p.partNumber}</td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-3.5 px-3 font-black text-navy break-words">{p.brand}</td>
+                    <td className="py-3.5 px-3 font-mono font-bold text-primary break-all">{p.partNumber}</td>
+                    <td className="py-3.5 px-3 break-words">
                       <p className="font-semibold text-darkText line-clamp-1">{p.name}</p>
                       <span className="text-[10px] text-slate-400">{p.section}</span>
                     </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-navy">
+                    <td className="py-3.5 px-3 text-right font-bold text-navy whitespace-nowrap">
                       {formatCurrency(officialMrp)}
                     </td>
-                    <td className="py-3.5 px-4 text-right font-black text-navy text-sm">
+                    <td className="py-3.5 px-3 text-right font-black text-navy text-sm whitespace-nowrap">
                       {formatCurrency(netPrice)}
                     </td>
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-2 text-center">
                       <span className="text-[10px] text-slate-700 font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                        Standard Shipping
+                        Standard
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-2 text-center">
                       <Link
                         to={`/services/${p.slug || p._id}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-navy text-white text-[11px] font-bold hover:bg-primary transition-smooth"
