@@ -69,9 +69,9 @@ export const Navbar = () => {
   };
 
   const navLinkClass = ({ isActive }) =>
-    `px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-xl text-[13px] lg:text-sm font-bold tracking-tight transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+    `px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-xl text-sm md:text-[15px] lg:text-base font-extrabold tracking-tight transition-all inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
       isActive
-        ? 'text-primary bg-blue-100/80 font-extrabold shadow-sm ring-1 ring-primary/20'
+        ? 'text-primary bg-blue-100/80 font-black shadow-sm ring-1 ring-primary/20'
         : 'text-slate-700 hover:text-primary hover:bg-white'
     }`;
 
@@ -83,8 +83,8 @@ export const Navbar = () => {
   return (
     <>
       {/* 1. Top Utility Info Bar (Tablet & Desktop) */}
-      <div className="bg-gradient-to-r from-blue-800 via-blue-700 to-blue-800 text-white hidden md:flex items-center min-h-[54px] border-b border-blue-600/40 select-none font-bold print:hidden">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4 text-xs lg:text-sm">
+      <div className="bg-gradient-to-r from-blue-800 via-blue-700 to-blue-800 text-white hidden md:flex items-center min-h-[60px] lg:min-h-[66px] border-b border-blue-600/40 select-none font-bold print:hidden">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 lg:py-4 flex items-center justify-between gap-4 text-xs lg:text-sm">
           {/* Left: Tagline, Phone & Email */}
           <div className="flex items-center gap-3 lg:gap-4 flex-nowrap whitespace-nowrap min-w-0">
             <span className="text-white font-extrabold tracking-wide whitespace-nowrap drop-shadow-sm hidden xl:inline">
@@ -95,10 +95,10 @@ export const Navbar = () => {
 
             <a
               href="tel:+917418423238"
-              className="inline-flex items-center gap-1.5 text-amber-300 hover:text-yellow-200 font-extrabold font-mono tracking-wide transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 text-amber-300 hover:text-yellow-200 text-sm md:text-base lg:text-lg font-black font-mono tracking-wide transition-colors whitespace-nowrap"
               title="Official Sales Hotline"
             >
-              <Phone className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <Phone className="w-4 h-4 lg:w-5 lg:h-5 text-amber-300 shrink-0" />
               <span>+91 74184 23238</span>
             </a>
 
@@ -106,17 +106,17 @@ export const Navbar = () => {
 
             <a
               href="mailto:balumuniandassociates@gmail.com"
-              className="inline-flex items-center gap-1.5 text-white hover:text-amber-200 transition-colors whitespace-nowrap font-medium"
+              className="inline-flex items-center gap-1.5 text-white hover:text-amber-200 transition-colors whitespace-nowrap font-semibold"
               title="Official Business Email"
             >
-              <Mail className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <Mail className="w-4 h-4 text-amber-300 shrink-0" />
               <span>balumuniandassociates@gmail.com</span>
             </a>
           </div>
 
           {/* Right: GSTIN & Portal Link */}
           <div className="flex items-center gap-3 lg:gap-4 flex-nowrap whitespace-nowrap shrink-0">
-            <span className="inline-flex items-center gap-1.5 text-amber-300 font-extrabold font-mono tracking-wide whitespace-nowrap">
+            <span className="inline-flex items-center gap-2 text-amber-300 text-sm md:text-base lg:text-lg font-black font-mono tracking-wide whitespace-nowrap">
               <span>GSTIN:</span>
               <span>33HONPK5547G2ZK</span>
             </span>
@@ -382,7 +382,7 @@ export const Navbar = () => {
           <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             <nav
               aria-label="Main navigation"
-              className="flex items-center justify-center flex-wrap gap-1.5 lg:gap-3 xl:gap-4 py-3.5 lg:py-4 min-h-[70px] lg:min-h-[78px]"
+              className="flex items-center justify-center flex-wrap gap-1.5 lg:gap-3 xl:gap-4 py-3.5 lg:py-4 min-h-[74px] lg:min-h-[82px]"
             >
               <NavLink to="/" end className={navLinkClass}>
                 <span>{t('nav_home') || 'Home'}</span>
@@ -495,17 +495,17 @@ export const Navbar = () => {
               </NavLink>
 
               <NavLink to="/rfq" className={navLinkClass}>
-                <FileSpreadsheet className="w-3.5 h-3.5 text-primary shrink-0" />
+                <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
                 <span>{t('nav_rfq') || 'Request RFQ'}</span>
               </NavLink>
 
               <NavLink to="/ticket-booking" className={navLinkClass}>
-                <TrainFront className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <TrainFront className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>Travel Desk</span>
               </NavLink>
 
               <NavLink to="/labour-insurance" className={navLinkClass}>
-                <HardHat className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                <HardHat className="h-4 w-4 text-amber-500 shrink-0" />
                 <span>Labour Insurance</span>
               </NavLink>
 
