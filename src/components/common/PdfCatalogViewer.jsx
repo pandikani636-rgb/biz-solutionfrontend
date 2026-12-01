@@ -208,14 +208,6 @@ export const PdfCatalogViewer = ({
       setAvailableCatalogs(publicCatalogs);
       setCatalogData(catalog);
       setCatalogError('');
-
-      if (
-        initialBrand === 'ALL' &&
-        initialCategory === 'ALL' &&
-        publicCatalogs.length > 0
-      ) {
-        setSelectedCatalogId(String(publicCatalogs[0]._id));
-      }
     } catch (err) {
       if (requestId === catalogRequestRef.current) {
         setCatalogError(err.response?.data?.message || err.message || 'Unable to load uploaded PDF catalogs.');
@@ -889,86 +881,104 @@ export const PdfCatalogViewer = ({
           </p>
         )}
 
-        {/* Brand & PDF Catalog Buttons - Click any to display data from the corresponding PDF */}
-        <div className="flex flex-wrap items-center gap-2">
-          {FOURTEEN_OFFICIAL_MAKES.map((make) => {
-            const isSelected = activeBrand.toLowerCase() === make.code.toLowerCase();
-            return (
-              <button
-                key={make.code}
-                type="button"
-                onClick={() => handleCatalogButtonClick(make.code)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-                  isSelected
-                    ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300 scale-105'
-                    : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
-                }`}
-              >
-                <span>{make.name}</span>
-                {make.discountPct && (
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
-                      isSelected ? 'bg-slate-950 text-amber-400' : 'bg-amber-400/20 text-amber-300'
-                    }`}
-                  >
-                    {make.discountPct}% OFF
-                  </span>
-                )}
-              </button>
-            );
-          })}
-
-          {/* Uploaded Admin PDF Catalogs - Click any matching PDF button to view all data */}
-          {availableCatalogs.map((catalog) => {
-            const isSelected = String(catalog._id) === String(selectedCatalogId);
-            const displayName = catalog.title || (catalog.fileName ? catalog.fileName.replace(/\.pdf$/i, '') : catalog.brand) || 'Catalog PDF';
-            return (
-              <button
-                key={catalog._id}
-                type="button"
-                onClick={() => handleCatalogButtonClick(catalog.brand || displayName, catalog._id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-                  isSelected
-                    ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300 scale-105'
-                    : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
-                }`}
-                title={`Display data from ${catalog.fileName || displayName}`}
-              >
-                <FileText className={`w-3.5 h-3.5 ${isSelected ? 'text-slate-950' : 'text-amber-400'}`} />
-                <span>{displayName}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Dynamic Sections Bar inside the Catalog Box — Shows sections of the clicked PDF / Brand */}
-        {currentSections && currentSections.length > 0 && (
-          <div className="pt-3 border-t border-white/15 flex flex-wrap items-center gap-2 text-xs animate-fadeIn">
-            <span className="text-[11px] font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5 mr-1 shrink-0">
-              <Layers className="w-3.5 h-3.5 text-amber-400" />
-              <span>
-                Sections in {activePdfInfo.title || (activeBrand !== 'ALL' ? activeBrand : 'Catalog')}:
-              </span>
+        {/* Brand Selection Grid — Uniform Symmetrical Columns */}
+        <div className="space-y-2.5 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-blue-200">
+              Official Brands &amp; Wholesale Discounts:
             </span>
-            {currentSections.map((sec) => {
-              const isSecActive =
-                (activeSection || 'ALL').toLowerCase() === sec.toLowerCase() ||
-                (sec === 'All Sections' && (!activeSection || activeSection === 'ALL'));
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {FOURTEEN_OFFICIAL_MAKES.map((make) => {
+              const isSelected = activeBrand.toLowerCase() === make.code.toLowerCase();
               return (
                 <button
-                  key={sec}
+                  key={make.code}
                   type="button"
-                  onClick={() => handleSectionSelect(sec)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                    isSecActive
-                      ? 'bg-amber-400 text-slate-950 font-black shadow-md ring-1 ring-amber-300'
-                      : 'bg-white/10 hover:bg-white/20 text-blue-100 border border-white/15'
+                  onClick={() => handleCatalogButtonClick(make.code)}
+                  className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center justify-between gap-1.5 cursor-pointer text-left ${
+                    isSelected
+                      ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300'
+                      : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
                   }`}
                 >
-                  {sec}
+                  <span className="truncate">{make.name}</span>
+                  {make.discountPct && (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-black shrink-0 whitespace-nowrap ${
+                        isSelected ? 'bg-slate-950 text-amber-400' : 'bg-amber-400/20 text-amber-300'
+                      }`}
+                    >
+                      {make.discountPct}% OFF
+                    </span>
+                  )}
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* Uploaded Admin PDF Catalogs — Uniform 3-Column Grid */}
+        {availableCatalogs.length > 0 && (
+          <div className="space-y-2.5 pt-3.5 border-t border-white/15">
+            <span className="text-[11px] font-black uppercase tracking-wider text-blue-200 block">
+              Manufacturer PDF Catalogs ({availableCatalogs.length}):
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {availableCatalogs.map((catalog) => {
+                const isSelected = String(catalog._id) === String(selectedCatalogId);
+                const displayName = catalog.title || (catalog.fileName ? catalog.fileName.replace(/\.pdf$/i, '') : catalog.brand) || 'Catalog PDF';
+                return (
+                  <button
+                    key={catalog._id}
+                    type="button"
+                    onClick={() => handleCatalogButtonClick(catalog.brand || displayName, catalog._id)}
+                    className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2.5 cursor-pointer text-left ${
+                      isSelected
+                        ? 'bg-amber-400 text-slate-950 font-black shadow-lg ring-2 ring-amber-300'
+                        : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
+                    }`}
+                    title={`Display data from ${catalog.fileName || displayName}`}
+                  >
+                    <FileText className={`w-4 h-4 shrink-0 ${isSelected ? 'text-slate-950' : 'text-amber-400'}`} />
+                    <span className="truncate">{displayName}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Dynamic Sections Bar inside the Catalog Box — Shows sections of the clicked PDF / Brand */}
+        {currentSections && currentSections.length > 0 && (
+          <div className="space-y-2.5 pt-3.5 border-t border-white/15 text-xs animate-fadeIn">
+            <div className="flex items-center gap-1.5 text-[11px] font-black text-amber-300 uppercase tracking-wider">
+              <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>
+                Sections in {activePdfInfo.title || (activeBrand !== 'ALL' ? activeBrand : 'Catalog')}:
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {currentSections.map((sec) => {
+                const isSecActive =
+                  (activeSection || 'ALL').toLowerCase() === sec.toLowerCase() ||
+                  (sec === 'All Sections' && (!activeSection || activeSection === 'ALL'));
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => handleSectionSelect(sec)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      isSecActive
+                        ? 'bg-amber-400 text-slate-950 font-black shadow-md ring-1 ring-amber-300'
+                        : 'bg-white/10 hover:bg-white/20 text-blue-100 border border-white/15'
+                    }`}
+                  >
+                    {sec}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>
