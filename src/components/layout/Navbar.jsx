@@ -69,7 +69,7 @@ export const Navbar = () => {
   };
 
   const navLinkClass = ({ isActive }) =>
-    `px-2.5 lg:px-3.5 py-1.5 rounded-xl text-xs lg:text-[13px] font-bold tracking-tight transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+    `px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-xl text-[13px] lg:text-sm font-bold tracking-tight transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
       isActive
         ? 'text-primary bg-blue-100/80 font-extrabold shadow-sm ring-1 ring-primary/20'
         : 'text-slate-700 hover:text-primary hover:bg-white'
@@ -83,8 +83,8 @@ export const Navbar = () => {
   return (
     <>
       {/* 1. Top Utility Info Bar (Tablet & Desktop) */}
-      <div className="bg-gradient-to-r from-blue-800 via-blue-700 to-blue-800 text-white hidden md:block border-b border-blue-600/40 select-none font-bold">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-4 text-xs">
+      <div className="bg-gradient-to-r from-blue-800 via-blue-700 to-blue-800 text-white hidden md:flex items-center min-h-[54px] border-b border-blue-600/40 select-none font-bold print:hidden">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4 text-xs lg:text-sm">
           {/* Left: Tagline, Phone & Email */}
           <div className="flex items-center gap-3 lg:gap-4 flex-nowrap whitespace-nowrap min-w-0">
             <span className="text-white font-extrabold tracking-wide whitespace-nowrap drop-shadow-sm hidden xl:inline">
@@ -155,16 +155,19 @@ export const Navbar = () => {
 
       {/* 2. Sticky Header + Dedicated Navigation Bar */}
       <header
-        className={`sticky top-0 z-[100] w-full bg-white/95 backdrop-blur-md border-b transition-all duration-200 select-none ${
+        className={`sticky top-0 z-[100] w-full bg-white/95 backdrop-blur-md border-b transition-all duration-200 select-none print:hidden ${
           isScrolled ? 'shadow-md border-slate-300' : 'shadow-sm border-slate-200'
         }`}
       >
         {/* Brand & Actions Row */}
-        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[70px] flex items-center justify-between gap-2 sm:gap-4 relative">
+        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4 relative">
           {/* Brand Lockup: Clickable to navigate to Home Page, uniform font style for entire heading */}
           <Link
             to="/"
-            onClick={() => setIsMobileMenuOpen(false)}
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             className="relative z-10 inline-flex items-center gap-2 sm:gap-3 group shrink-0 cursor-pointer"
             title="Go to Home Page"
           >
@@ -375,11 +378,11 @@ export const Navbar = () => {
         </div>
 
         {/* Dedicated Horizontal Navigation Bar (Always visible on md+ tablets, laptops & desktops) */}
-        <div className="hidden md:block border-t border-slate-200/80 bg-slate-50/90">
+        <div className="hidden md:block border-t border-slate-200/80 bg-slate-50/95">
           <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             <nav
               aria-label="Main navigation"
-              className="flex items-center justify-center flex-wrap gap-1 lg:gap-2 xl:gap-3 py-1.5"
+              className="flex items-center justify-center flex-wrap gap-1.5 lg:gap-3 xl:gap-4 py-3.5 lg:py-4 min-h-[70px] lg:min-h-[78px]"
             >
               <NavLink to="/" end className={navLinkClass}>
                 <span>{t('nav_home') || 'Home'}</span>

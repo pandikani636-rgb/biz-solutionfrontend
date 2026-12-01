@@ -48,14 +48,14 @@ export const GranderBeltPreloader = ({
         }
       `}</style>
 
-      <div className="relative inline-flex items-center justify-center filter drop-shadow-md">
+      <div className="relative inline-flex items-center justify-center mx-auto filter drop-shadow-md">
         <svg
           width={width}
           height={height}
-          viewBox="0 0 140 60"
+          viewBox="4 0 140 60"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="overflow-visible max-w-full h-auto"
+          className="overflow-visible max-w-full h-auto block mx-auto"
         >
           {/* Defs for gradients & metal sheens */}
           <defs>

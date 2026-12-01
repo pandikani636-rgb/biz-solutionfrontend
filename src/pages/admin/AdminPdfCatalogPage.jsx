@@ -481,6 +481,81 @@ export const AdminPdfCatalogPage = () => {
 
   return (
     <div className="space-y-8 animate-fadeIn">
+      {/* Primary Section Switcher: Public Catalogs vs Admin Private Files Vault */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-200/90 rounded-2xl max-w-fit shadow-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveMainTab('PUBLIC');
+              setVisibilityFilter('ALL');
+              setUploadIsAdminOnly(false);
+              setSearchParams({});
+            }}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              activeMainTab === 'PUBLIC'
+                ? 'bg-white text-navy shadow-md ring-1 ring-slate-200'
+                : 'text-slate-600 hover:text-navy hover:bg-white/50'
+            }`}
+          >
+            <Globe className="w-4 h-4 text-blue-600" />
+            <span>🌐 Public Product Catalogs (Customer Storefront)</span>
+            <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-black">
+              {catalogs.filter((c) => !c.isAdminOnly).length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveMainTab('ADMIN_ONLY');
+              setVisibilityFilter('ADMIN_ONLY');
+              setUploadIsAdminOnly(true);
+              setSearchParams({ tab: 'admin_only' });
+            }}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              activeMainTab === 'ADMIN_ONLY'
+                ? 'bg-purple-700 text-white shadow-md shadow-purple-700/20'
+                : 'text-slate-600 hover:text-purple-700 hover:bg-white/50'
+            }`}
+          >
+            <Lock className="w-4 h-4 text-amber-300" />
+            <span>🔒 Admin Private PDFs (Internal Vault)</span>
+            <span className="px-2 py-0.5 rounded-full bg-purple-900/60 text-white text-[10px] font-black">
+              {catalogs.filter((c) => c.isAdminOnly).length}
+            </span>
+          </button>
+        </div>
+
+        <Link
+          to="/services"
+          target="_blank"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-navy text-accent font-bold text-xs hover:bg-navy-dark transition-smooth shadow-xs shrink-0"
+        >
+          <span>View User Products Page</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </Link>
+      </div>
+
+      {/* Uploaded PDF Files Shown First at the Top of Page */}
+      <AdminPdfArchive
+        catalogs={catalogs}
+        loading={loading}
+        activeMainTab={activeMainTab}
+        visibilityFilter={visibilityFilter}
+        onVisibilityFilterChange={setVisibilityFilter}
+        onDelete={handleDelete}
+        onSaveTitle={handleSaveCatalogTitle}
+        onSavePricing={handleSaveCatalogPricing}
+        onToggleAdminOnly={handleToggleAdminOnly}
+        onToggleActive={handleToggleActive}
+        onReprocess={handleReprocess}
+        togglingAdminOnlyId={togglingAdminOnlyId}
+        togglingId={togglingId}
+        reprocessingId={reprocessingId}
+        brands={FOURTEEN_BRANDS}
+      />
+
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs">
         <div>
@@ -499,62 +574,6 @@ export const AdminPdfCatalogPage = () => {
             Upload multiple PDF price lists at once (e.g. PIX, JK Fenner, SKF, NBC, Diamond). The system automatically parses all products, categories, part numbers, and MRPs, fetches genuine images from the web, and keeps all catalogs simultaneously active and clickable on the user Products page.
           </p>
         </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            to="/services"
-            target="_blank"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-navy text-accent font-bold text-xs hover:bg-navy-dark transition-smooth shadow-xs"
-          >
-            <span>View User Products Page</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      </div>
-
-      {/* Primary Section Switcher: Public Catalogs vs Admin Private Files Vault */}
-      <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-200/90 rounded-2xl max-w-fit shadow-xs">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveMainTab('PUBLIC');
-            setVisibilityFilter('ALL');
-            setUploadIsAdminOnly(false);
-            setSearchParams({});
-          }}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-            activeMainTab === 'PUBLIC'
-              ? 'bg-white text-navy shadow-md ring-1 ring-slate-200'
-              : 'text-slate-600 hover:text-navy hover:bg-white/50'
-          }`}
-        >
-          <Globe className="w-4 h-4 text-blue-600" />
-          <span>🌐 Public Product Catalogs (Customer Storefront)</span>
-          <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-black">
-            {catalogs.filter((c) => !c.isAdminOnly).length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveMainTab('ADMIN_ONLY');
-            setVisibilityFilter('ADMIN_ONLY');
-            setUploadIsAdminOnly(true);
-            setSearchParams({ tab: 'admin_only' });
-          }}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-            activeMainTab === 'ADMIN_ONLY'
-              ? 'bg-purple-700 text-white shadow-md shadow-purple-700/20'
-              : 'text-slate-600 hover:text-purple-700 hover:bg-white/50'
-          }`}
-        >
-          <Lock className="w-4 h-4 text-amber-300" />
-          <span>🔒 Admin Private PDFs (Internal Vault)</span>
-          <span className="px-2 py-0.5 rounded-full bg-purple-900/60 text-white text-[10px] font-black">
-            {catalogs.filter((c) => c.isAdminOnly).length}
-          </span>
-        </button>
       </div>
 
       {/* Admin Private Vault Mode Banner */}
@@ -1089,24 +1108,6 @@ export const AdminPdfCatalogPage = () => {
           No PDF catalogs uploaded yet. Upload one or more PDF files above to extract categories and products.
         </div>
       ))}
-
-      <AdminPdfArchive
-        catalogs={catalogs}
-        loading={loading}
-        activeMainTab={activeMainTab}
-        visibilityFilter={visibilityFilter}
-        onVisibilityFilterChange={setVisibilityFilter}
-        onDelete={handleDelete}
-        onSaveTitle={handleSaveCatalogTitle}
-        onSavePricing={handleSaveCatalogPricing}
-        onToggleAdminOnly={handleToggleAdminOnly}
-        onToggleActive={handleToggleActive}
-        onReprocess={handleReprocess}
-        togglingAdminOnlyId={togglingAdminOnlyId}
-        togglingId={togglingId}
-        reprocessingId={reprocessingId}
-        brands={FOURTEEN_BRANDS}
-      />
 
       {false && catalogs.length > 0 && (
         <div className={`rounded-3xl p-6 border shadow-xs space-y-4 ${

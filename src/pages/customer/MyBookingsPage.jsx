@@ -15,6 +15,7 @@ import { formatCurrency, formatDate, getStatusBadgeClass } from '../../utils/for
 import { Button } from '../../components/common/Button';
 import { Spinner } from '../../components/common/Spinner';
 import { Modal } from '../../components/common/Modal';
+import { BalumuniInvoice } from '../../components/common/BalumuniInvoice';
 import { showConfirmDialog, showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts';
 import { getProductImageUrl } from '../../utils/productImages';
 
@@ -226,109 +227,23 @@ export const MyBookingsPage = () => {
       <Modal
         isOpen={isInvoiceModalOpen}
         onClose={() => setIsInvoiceModalOpen(false)}
-        title="Official GST Tax Invoice"
-        maxWidth="max-w-3xl"
+        title="Official Balumuni & Associates Invoice"
+        maxWidth="max-w-4xl"
       >
         {invoiceLoading ? (
           <div className="py-12 flex justify-center">
             <Spinner />
           </div>
         ) : invoiceData ? (
-          <div className="space-y-6 text-darkText p-2 print:p-0">
-            {/* Invoice Header */}
-            <div className="flex justify-between items-start pb-6 border-b border-slate-200">
-              <div>
-                <span className="text-2xl font-black text-navy">
-                  Biz<span className="text-primary">Zolution</span>
-                </span>
-                <p className="text-xs text-secondaryText mt-1">
-                  Tax Invoice • GSTIN: 29AABCU9603R1ZM
-                </p>
-                <p className="text-xs text-secondaryText">Tech Innovation Park, Bangalore</p>
-              </div>
-              <div className="text-right space-y-0.5">
-                <span className="text-lg font-mono font-black text-navy">
-                  {invoiceData.invoiceNumber}
-                </span>
-                <p className="text-xs text-secondaryText">Date: {formatDate(invoiceData.issuedDate)}</p>
-                <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  {invoiceData.paymentStatus}
-                </span>
-              </div>
-            </div>
-
-            {/* Bill To */}
-            <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <div>
-                <p className="font-bold text-navy uppercase text-[10px] tracking-wider">Billed To:</p>
-                <p className="font-bold text-darkText mt-1">{invoiceData.customer?.name}</p>
-                <p className="text-secondaryText">{invoiceData.customer?.email}</p>
-                <p className="text-secondaryText">{invoiceData.customer?.phone}</p>
-              </div>
-              <div>
-                <p className="font-bold text-navy uppercase text-[10px] tracking-wider">Payment Method:</p>
-                <p className="font-semibold text-darkText mt-1">{invoiceData.paymentMethod}</p>
-                <p className="text-secondaryText">Status: Verified & Settled</p>
-              </div>
-            </div>
-
-            {/* Line Items Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-100 text-navy font-bold">
-                    <th className="py-2.5 px-3">Item Description</th>
-                    <th className="py-2.5 px-3 text-center">Qty</th>
-                    <th className="py-2.5 px-3 text-right">Unit Price</th>
-                    <th className="py-2.5 px-3 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {invoiceData.items?.map((item, idx) => (
-                    <tr key={idx}>
-                      <td className="py-2.5 px-3 font-medium">{item.description}</td>
-                      <td className="py-2.5 px-3 text-center">{item.quantity}</td>
-                      <td className="py-2.5 px-3 text-right">{formatCurrency(item.unitPrice)}</td>
-                      <td className="py-2.5 px-3 text-right font-bold">{formatCurrency(item.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Summary */}
-            <div className="flex justify-end pt-4 border-t border-slate-200">
-              <div className="w-64 space-y-1.5 text-xs">
-                <div className="flex justify-between text-secondaryText">
-                  <span>Subtotal:</span>
-                  <span className="font-semibold text-darkText">{formatCurrency(invoiceData.subtotal)}</span>
-                </div>
-                {invoiceData.discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-bold">
-                    <span>Discount:</span>
-                    <span>-{formatCurrency(invoiceData.discountAmount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-secondaryText">
-                  <span>GST ({invoiceData.taxRate}%):</span>
-                  <span className="font-semibold text-darkText">{formatCurrency(invoiceData.taxAmount)}</span>
-                </div>
-                <div className="h-px bg-slate-200 my-1" />
-                <div className="flex justify-between text-sm font-black text-navy pt-1">
-                  <span>Total Paid:</span>
-                  <span>{formatCurrency(invoiceData.totalAmount)}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Print button */}
-            <div className="pt-4 flex justify-end gap-3 border-t border-slate-100">
-              <Button variant="secondary" size="sm" onClick={() => window.print()}>
-                🖨️ Print Invoice
-              </Button>
-            </div>
-          </div>
-        ) : null}
+          <BalumuniInvoice
+            invoice={invoiceData}
+            mode="invoice"
+            isCustomerView={true}
+            onClose={() => setIsInvoiceModalOpen(false)}
+          />
+        ) : (
+          <div className="p-8 text-center text-xs text-secondaryText">No invoice found for this order.</div>
+        )}
       </Modal>
     </div>
   );

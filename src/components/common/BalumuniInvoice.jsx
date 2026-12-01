@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Printer, Download, FileText, Send, CheckCircle2, ShieldCheck, Mail, Phone, Image as ImageIcon } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { jsPDF } from 'jspdf';
@@ -90,6 +90,7 @@ export const BalumuniInvoice = ({
   onSendEmail,
   isCustomerView = false,
 }) => {
+  const invoicePrintRef = useRef(null);
   const doc = data || invoice;
   if (!doc) return null;
 
@@ -180,8 +181,8 @@ export const BalumuniInvoice = ({
 
   const paymentTerms = doc.paymentTerms || '7 DAYS CREDIT';
   const deliveryTerms = doc.deliveryTerms || 'SELF TO SRIVIL';
-  const dateFormatted = formatDate(doc.invoiceDate || doc.createdAt || new Date()).replace(/\//g, '.');
-  const enqDateFormatted = formatDate(doc.createdAt || new Date()).replace(/\//g, '.');
+  const dateFormatted = formatDate(doc.invoiceDate || doc.issuedDate || doc.createdAt || new Date()).replace(/\//g, '.');
+  const enqDateFormatted = formatDate(doc.createdAt || doc.issuedDate || new Date()).replace(/\//g, '.');
 
   // Customer images if attached
   const customerImages = Array.isArray(doc.customerImages) ? doc.customerImages : [];
@@ -189,9 +190,42 @@ export const BalumuniInvoice = ({
   const handlePrint = () => {
     if (onPrint) {
       onPrint();
-    } else {
-      window.print();
+      return;
     }
+
+    const sourceEl = invoicePrintRef.current;
+    if (!sourceEl || typeof document === 'undefined') {
+      window.print();
+      return;
+    }
+
+    // Remove any leftover print container
+    const existingRoot = document.getElementById('balumuni-print-root');
+    if (existingRoot) existingRoot.remove();
+
+    const printRoot = document.createElement('div');
+    printRoot.id = 'balumuni-print-root';
+
+    const clonedDoc = sourceEl.cloneNode(true);
+    clonedDoc.classList.remove('shadow-xl');
+    printRoot.appendChild(clonedDoc);
+    document.body.appendChild(printRoot);
+    document.body.classList.add('balumuni-printing');
+
+    const cleanup = () => {
+      document.body.classList.remove('balumuni-printing');
+      const el = document.getElementById('balumuni-print-root');
+      if (el) el.remove();
+      window.removeEventListener('afterprint', cleanup);
+    };
+
+    window.addEventListener('afterprint', cleanup);
+
+    window.requestAnimationFrame(() => {
+      window.print();
+      // Fallback cleanup in case afterprint does not fire in some browsers
+      setTimeout(cleanup, 1500);
+    });
   };
 
   /**
@@ -589,7 +623,10 @@ export const BalumuniInvoice = ({
       </div>
 
       {/* Main Printable Document Layout matching Image 3 (media_1795703293848_0a3134c3.png) */}
-      <div className="bg-white border-2 border-slate-900 text-slate-950 font-sans p-4 sm:p-6 rounded-none shadow-xl max-w-4xl mx-auto print:border-none print:shadow-none print:p-0 print:max-w-none select-text">
+      <div
+        ref={invoicePrintRef}
+        className="balumuni-printable-doc bg-white border-2 border-slate-900 text-slate-950 font-sans p-4 sm:p-6 rounded-none shadow-xl max-w-4xl mx-auto print:shadow-none print:max-w-none select-text"
+      >
         
         {/* Top Header Grid */}
         <div className="grid grid-cols-12 border-2 border-slate-900">

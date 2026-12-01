@@ -48,7 +48,7 @@ export const TechPreloader = ({ onFinish }) => {
   return (
     <div
       onClick={handleSkip}
-      className={`fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-gradient-to-b from-[#F8FAFC] via-[#FFFFFF] to-[#EFF6FF] select-none transition-all duration-500 ease-out cursor-pointer ${
+      className={`fixed top-0 left-0 w-screen h-[100dvh] z-[99999] flex items-center justify-center p-4 bg-gradient-to-b from-[#F8FAFC] via-[#FFFFFF] to-[#EFF6FF] select-none transition-all duration-500 ease-out cursor-pointer ${
         isExiting ? 'opacity-0 scale-[0.98] pointer-events-none' : 'opacity-100 scale-100'
       }`}
       title="Click to continue"
@@ -59,9 +59,9 @@ export const TechPreloader = ({ onFinish }) => {
       </div>
 
       {/* Clean Belt Preloader Animation */}
-      <div 
+      <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 bg-[#F0F6FF]/95 backdrop-blur-md border border-blue-100 shadow-[0_20px_50px_-12px_rgba(30,58,138,0.12)] rounded-3xl p-6 sm:p-9 flex flex-col items-center justify-center text-center transition-transform hover:scale-[1.01]"
+        className="relative z-10 mx-auto bg-[#F0F6FF]/95 backdrop-blur-md border border-blue-100 shadow-[0_20px_50px_-12px_rgba(30,58,138,0.12)] rounded-3xl p-6 sm:p-9 flex flex-col items-center justify-center text-center transition-transform hover:scale-[1.01]"
       >
         <GranderBeltPreloader size="xl" showLabel={false} />
       </div>

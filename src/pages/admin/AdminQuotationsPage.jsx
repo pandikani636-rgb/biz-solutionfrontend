@@ -947,33 +947,33 @@ export const AdminQuotationsPage = () => {
                           </td>
 
                           {/* Invoice Status (Requirement 10) */}
-                          <td className="py-3.5 px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                          <td className="py-3.5 px-4 text-center whitespace-nowrap min-w-[155px]" onClick={(e) => e.stopPropagation()}>
                             {q.invoiceGenerated ? (
                               <button
                                 type="button"
                                 onClick={() => handleOpenViewModal(q, 'invoice')}
-                                className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition-colors cursor-pointer"
+                                className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
                                 title="Click to view generated invoice"
                               >
                                 {q.invoiceNumber || 'INVOICE READY'}
                               </button>
                             ) : (
-                              <div className="flex flex-col items-center gap-1">
+                              <div className="inline-flex flex-col items-stretch gap-1.5 w-[136px]">
                                 <button
                                   type="button"
                                   onClick={() => handleGenerateInvoice(q._id)}
-                                  className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300 hover:bg-amber-100 hover:text-amber-900 transition-colors cursor-pointer"
+                                  className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-amber-100 hover:text-amber-900 hover:border-amber-300 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
                                   title="Auto-generate official invoice from this quotation"
                                 >
-                                  + Generate Invoice
+                                  <span>+ Generate Invoice</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleOpenManualInvoiceModal(q)}
-                                  className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                                  className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
                                   title="Customize details manually and generate invoice"
                                 >
-                                  Manual Invoice
+                                  <span>Manual Invoice</span>
                                 </button>
                               </div>
                             )}

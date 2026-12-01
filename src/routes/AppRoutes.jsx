@@ -56,7 +56,7 @@ const AdminAdvertisementsPage = lazy(() => import('../pages/admin/AdminAdvertise
 const AdminLabourInsurancePage = lazy(() => import('../pages/admin/AdminLabourInsurancePage').then((m) => ({ default: m.AdminLabourInsurancePage })));
 
 const PageLoadingFallback = () => (
-  <div className="min-h-[50vh] flex items-center justify-center p-8">
+  <div className="min-h-[75vh] w-full flex items-center justify-center p-8">
     <Spinner size="lg" text="Loading..." />
   </div>
 );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Briefcase,
@@ -36,6 +36,8 @@ export const AdminSidebar = ({ isCollapsed, isMobileOpen, onCloseMobile, onToggl
   const { logout, user } = useAuth();
   const { isTamil, toggleLanguage, t } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentTab = new URLSearchParams(location.search).get('tab');
 
   const handleLogout = () => {
     logout();
@@ -133,6 +135,9 @@ export const AdminSidebar = ({ isCollapsed, isMobileOpen, onCloseMobile, onToggl
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
+                const [itemPath, itemQuery] = item.to.split('?');
+                const itemTab = itemQuery ? new URLSearchParams(itemQuery).get('tab') : null;
+
                 return (
                   <NavLink
                     key={item.to}
@@ -141,13 +146,21 @@ export const AdminSidebar = ({ isCollapsed, isMobileOpen, onCloseMobile, onToggl
                     onClick={() => {
                       if (onCloseMobile) onCloseMobile();
                     }}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 group relative ${
-                        isActive
+                    className={({ isActive }) => {
+                      let active = isActive;
+                      if (itemPath === '/admin/pdf-catalog') {
+                        if (location.pathname === '/admin/pdf-catalog') {
+                          active = itemTab ? currentTab === itemTab : currentTab !== 'admin_only';
+                        } else {
+                          active = false;
+                        }
+                      }
+                      return `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 group relative ${
+                        active
                           ? 'bg-blue-600/90 text-white shadow-md shadow-blue-600/20 font-bold border-l-4 border-accent'
                           : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-                      } ${isCollapsed ? 'justify-center px-0 h-10' : ''}`
-                    }
+                      } ${isCollapsed ? 'justify-center px-0 h-10' : ''}`;
+                    }}
                     title={isCollapsed ? item.label : undefined}
                   >
                     <Icon className="w-4 h-4 shrink-0 text-accent group-hover:scale-110 transition-transform" />

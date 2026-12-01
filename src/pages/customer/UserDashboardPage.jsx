@@ -243,7 +243,7 @@ export const UserDashboardPage = () => {
 
   if (loading) {
     return (
-      <div className="py-24 flex justify-center">
+      <div className="min-h-[70vh] w-full flex items-center justify-center">
         <Spinner size="lg" />
       </div>
     );
@@ -961,7 +961,8 @@ export const UserDashboardPage = () => {
         ) : invoiceData ? (
           <BalumuniInvoice
             invoice={invoiceData}
-            onPrint={() => window.print()}
+            mode="invoice"
+            isCustomerView={true}
             onClose={() => setIsInvoiceModalOpen(false)}
           />
         ) : (
