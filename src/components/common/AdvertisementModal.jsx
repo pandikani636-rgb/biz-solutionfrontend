@@ -41,11 +41,15 @@ export const AdvertisementModal = () => {
   if (!isOpen || !ad) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-fadeIn">
+    <div
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-fadeIn overflow-y-auto"
+      onClick={handleClose}
+    >
       <div
-        className="relative w-full max-w-lg overflow-hidden bg-white border border-slate-200/80 rounded-3xl shadow-2xl animate-scaleUp text-slate-900"
+        className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white border border-slate-200/80 rounded-3xl shadow-2xl animate-scaleUp text-slate-900 my-auto"
         role="dialog"
         aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
         <button

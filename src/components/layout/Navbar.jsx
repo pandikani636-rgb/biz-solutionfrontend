@@ -155,7 +155,7 @@ export const Navbar = () => {
 
       {/* 2. Sticky Header + Dedicated Navigation Bar */}
       <header
-        className={`sticky top-0 z-[100] w-full bg-white/95 backdrop-blur-md border-b transition-all duration-200 select-none print:hidden ${
+        className={`sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b transition-all duration-200 select-none print:hidden ${
           isScrolled ? 'shadow-md border-slate-300' : 'shadow-sm border-slate-200'
         }`}
       >
