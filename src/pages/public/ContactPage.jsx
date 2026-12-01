@@ -123,7 +123,7 @@ export const ContactPage = () => {
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-gradient-to-br from-blue-800 via-blue-700 to-indigo-800 text-white rounded-3xl p-8 shadow-xl space-y-7 border border-blue-500/40">
             {/* Header with Official BM Logo */}
-            <div className="flex items-center gap-4 pb-4 border-b border-white/10">
+            <Link to="/" className="flex items-center gap-4 pb-4 border-b border-white/10 group hover:opacity-95 transition-opacity">
               <div className="bg-white p-2 rounded-2xl shadow-md shrink-0">
                 <img
                   src="/bm-logo.png"
@@ -135,11 +135,11 @@ export const ContactPage = () => {
                 <span className="text-[11px] font-black text-amber-300 uppercase tracking-widest block">
                   Industrial Power Transmission &amp; Bearings
                 </span>
-                <h2 className="font-cinzel text-xl sm:text-2xl font-black text-amber-300 drop-shadow-sm mt-0.5">
-                  Balumuni and Associates
+                <h2 className="font-cinzel text-xl sm:text-2xl font-black text-amber-300 drop-shadow-sm mt-0.5 uppercase group-hover:text-amber-200 transition-colors">
+                  BALUMUNI AND ASSOCIATES
                 </h2>
               </div>
-            </div>
+            </Link>
 
             {/* Proprietor Badge */}
             <div className="bg-white/10 rounded-2xl p-4 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">

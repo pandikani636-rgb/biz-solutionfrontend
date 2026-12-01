@@ -1,9 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GranderBeltPreloader } from './GranderBeltPreloader';
 
 export const TechPreloader = ({ onFinish }) => {
   const [isExiting, setIsExiting] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
+  const onFinishRef = useRef(onFinish);
+
+  useEffect(() => {
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
 
   useEffect(() => {
     // Prevent background scrolling while preloader is active
@@ -11,26 +16,30 @@ export const TechPreloader = ({ onFinish }) => {
 
     // Smooth display duration (2.2 seconds) before auto-dismissing to reveal the page
     const totalDuration = 2200;
+    let dismissTimer;
 
     const exitTimer = setTimeout(() => {
       setIsExiting(true);
-      setTimeout(() => {
+      dismissTimer = setTimeout(() => {
         setIsDismissed(true);
-        if (onFinish) onFinish();
+        document.body.style.overflow = '';
+        if (onFinishRef.current) onFinishRef.current();
       }, 500);
     }, totalDuration);
 
     return () => {
       clearTimeout(exitTimer);
+      if (dismissTimer) clearTimeout(dismissTimer);
       document.body.style.overflow = '';
     };
-  }, [onFinish]);
+  }, []);
 
   const handleSkip = () => {
     setIsExiting(true);
     setTimeout(() => {
       setIsDismissed(true);
-      if (onFinish) onFinish();
+      document.body.style.overflow = '';
+      if (onFinishRef.current) onFinishRef.current();
     }, 300);
   };
 
