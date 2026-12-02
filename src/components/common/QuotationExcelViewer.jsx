@@ -61,12 +61,23 @@ export const QuotationExcelViewer = ({
           it.amount !== undefined
             ? Number(it.amount)
             : Math.round(rate * qty * 100) / 100;
+        const rawDesc = String(it.description || '').trim();
+        const cat = String(it.category || '').trim();
+        const part = String(it.partNumber || '').trim();
+        const name = String(it.name || '').trim();
+        const cleanDesc =
+          rawDesc &&
+          cat &&
+          part &&
+          (rawDesc.toLowerCase() === `${cat} ${part}`.trim().toLowerCase() ||
+            rawDesc.toLowerCase().startsWith(`${cat.toLowerCase()} `))
+            ? name || part || rawDesc.slice(cat.length).trim()
+            : rawDesc || name || part || 'Industrial Part';
+
         return {
           sno: idx + 1,
           partNumber: it.partNumber || '-',
-          description:
-            it.description ||
-            `${it.category ? it.category + ' - ' : ''}${it.name || it.partNumber || 'Industrial Part'}`,
+          description: cleanDesc,
           hsn: it.hsn || '8482',
           qty,
           mrp,
@@ -271,7 +282,7 @@ export const QuotationExcelViewer = ({
               {/* Row 1: Company Name */}
               <tr>
                 <td className="border border-slate-300 bg-slate-100 text-center font-mono text-[11px] text-slate-500 py-1.5">1</td>
-                <td colSpan={9} className="border border-slate-300 bg-[#0F3D68] text-white font-cinzel font-black text-sm px-3 py-2 text-center tracking-wider uppercase">
+                <td colSpan={9} className="border border-slate-300 bg-[#0F3D68] text-white font-sans font-black text-sm px-3 py-2 text-center tracking-wider uppercase">
                   BALUMUNI AND ASSOCIATES — INDUSTRIAL POWER TRANSMISSION &amp; BEARINGS
                 </td>
               </tr>

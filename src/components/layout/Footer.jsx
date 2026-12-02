@@ -58,7 +58,7 @@ export const Footer = () => {
                 />
               </div>
               <div>
-                <span className="font-cinzel text-xl sm:text-2xl font-black tracking-wide leading-tight flex items-center text-amber-400 drop-shadow-sm uppercase">
+                <span className="font-sans text-xl sm:text-2xl font-black tracking-wide leading-tight flex items-center text-amber-400 drop-shadow-sm uppercase">
                   BALUMUNI AND ASSOCIATES
                 </span>
                 <span className="text-[10px] text-blue-200 uppercase tracking-wider font-semibold">

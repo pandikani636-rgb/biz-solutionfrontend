@@ -135,7 +135,7 @@ export const ContactPage = () => {
                 <span className="text-[11px] font-black text-amber-300 uppercase tracking-widest block">
                   Industrial Power Transmission &amp; Bearings
                 </span>
-                <h2 className="font-cinzel text-xl sm:text-2xl font-black text-amber-300 drop-shadow-sm mt-0.5 uppercase group-hover:text-amber-200 transition-colors">
+                <h2 className="font-sans text-xl sm:text-2xl font-black text-amber-300 drop-shadow-sm mt-0.5 uppercase tracking-wide group-hover:text-amber-200 transition-colors">
                   BALUMUNI AND ASSOCIATES
                 </h2>
               </div>

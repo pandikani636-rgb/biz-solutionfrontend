@@ -181,7 +181,7 @@ export const Navbar = () => {
                 }}
               />
             </div>
-            <span className="font-cinzel text-blue-700 group-hover:text-blue-800 text-[11px] sm:text-base md:text-lg lg:text-xl font-extrabold tracking-normal sm:tracking-wide leading-tight transition-colors select-none uppercase whitespace-nowrap">
+            <span className="font-sans text-[#0F3D68] group-hover:text-blue-800 text-[11px] sm:text-base md:text-lg lg:text-xl font-black tracking-wide leading-tight transition-colors select-none uppercase whitespace-nowrap">
               BALUMUNI AND ASSOCIATES
             </span>
           </Link>

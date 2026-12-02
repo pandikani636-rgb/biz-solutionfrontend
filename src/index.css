@@ -191,9 +191,9 @@
   }
 }
 
-/* Brand Logo Typography Styling - Ultra Sharp & High Contrast on Light Headers */
+/* Brand Logo Typography Styling - Ultra Sharp & High Contrast Sans-Serif */
 .brand-name-blue {
-  font-family: 'Cinzel', serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-weight: 900;
   letter-spacing: 0.035em;
   color: #1d4ed8; /* Vibrant Royal Blue */
@@ -201,7 +201,7 @@
 }
 
 .brand-name-gold {
-  font-family: 'Cinzel', serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-weight: 800;
   letter-spacing: 0.035em;
   color: #F59E0B;

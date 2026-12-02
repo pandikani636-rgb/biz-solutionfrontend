@@ -273,15 +273,27 @@ export const AdminQuotationsPage = () => {
     if (quotation) {
       const mappedItems =
         Array.isArray(quotation.items) && quotation.items.length > 0
-          ? quotation.items.map((it) => ({
-              description:
-                it.description ||
-                `${it.category ? it.category + ' ' : ''}${it.name || it.partNumber || 'Industrial Item'}`,
-              partNumber: it.partNumber || '',
-              hsn: it.hsn || '8482',
-              quantity: String(it.quantity || 1),
-              rate: String(it.rate || it.mrp || 0),
-            }))
+          ? quotation.items.map((it) => {
+              const rawDesc = String(it.description || '').trim();
+              const cat = String(it.category || '').trim();
+              const part = String(it.partNumber || '').trim();
+              const name = String(it.name || '').trim();
+              const cleanDesc =
+                rawDesc &&
+                cat &&
+                part &&
+                (rawDesc.toLowerCase() === `${cat} ${part}`.trim().toLowerCase() ||
+                  rawDesc.toLowerCase().startsWith(`${cat.toLowerCase()} `))
+                  ? name || part || rawDesc.slice(cat.length).trim()
+                  : rawDesc || name || part || 'Industrial Item';
+              return {
+                description: cleanDesc,
+                partNumber: it.partNumber || '',
+                hsn: it.hsn || '8482',
+                quantity: String(it.quantity || 1),
+                rate: String(it.rate || it.mrp || 0),
+              };
+            })
           : [
               {
                 description: quotation.partNumber

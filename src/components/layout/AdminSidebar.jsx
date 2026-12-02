@@ -102,7 +102,7 @@ export const AdminSidebar = ({ isCollapsed, isMobileOpen, onCloseMobile, onToggl
               <img src="/bm-logo.png" alt="BM Logo" className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="font-cinzel font-extrabold text-sm tracking-wide leading-none block truncate text-amber-400 uppercase">
+              <span className="font-sans font-black text-[13px] tracking-wide leading-tight block text-amber-400 uppercase">
                 BALUMUNI AND ASSOCIATES
               </span>
               <span className="text-[10px] uppercase font-bold tracking-wider text-blue-400 block mt-1">

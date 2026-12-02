@@ -1359,7 +1359,7 @@ export const InteractivePdfSectionViewer = ({
           category: currentSection?.name || activeCategoryName || selectedProduct.brand || 'Industrial Parts',
           partNumber: selectedProduct.partNumber,
           name: selectedProduct.name,
-          description: `${selectedProduct.brand ? selectedProduct.brand + ' - ' : ''}${selectedProduct.partNumber}`,
+          description: selectedProduct.name || selectedProduct.partNumber || `${selectedProduct.brand ? selectedProduct.brand + ' - ' : ''}${selectedProduct.partNumber}`,
           hsn: '8482',
           quantity: orderQuantity,
           mrp,

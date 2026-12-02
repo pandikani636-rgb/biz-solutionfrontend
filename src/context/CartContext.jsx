@@ -56,6 +56,7 @@ export const CartProvider = ({ children }) => {
         {
           partNumber: product.partNumber,
           name: product.name,
+          description: product.name || product.partNumber,
           brand: product.brand || 'General',
           category: product.categoryName || product.category || 'Industrial Spares',
           section: product.section || '',

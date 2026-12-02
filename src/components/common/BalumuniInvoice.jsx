@@ -3,6 +3,29 @@ import { Printer, Download, FileText, Send, CheckCircle2, ShieldCheck, Mail, Pho
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import bmLogoAsset from '../../assets/bm-logo.png';
+
+/**
+ * Resolve clean item description — ensures the exact product/unit chosen by the user is shown,
+ * stripping auto-concatenated parent category prefixes (e.g. "Power Transmission Belts NBC 1208").
+ */
+const resolveItemDescription = (it) => {
+  if (!it) return 'Industrial Part';
+  const rawDesc = String(it.description || '').trim();
+  const cat = String(it.category || '').trim();
+  const part = String(it.partNumber || '').trim();
+  const name = String(it.name || '').trim();
+
+  if (rawDesc && cat && part) {
+    const autoCombined = `${cat} ${part}`.trim().toLowerCase();
+    const descLower = rawDesc.toLowerCase();
+    if (descLower === autoCombined || descLower.startsWith(`${cat.toLowerCase()} `)) {
+      return name || part || rawDesc.slice(cat.length).trim();
+    }
+  }
+
+  return rawDesc || name || part || 'Industrial Part';
+};
 
 /**
  * Number to Indian Words converter
@@ -195,7 +218,7 @@ export const BalumuniInvoice = ({
       const rate = it.rate !== undefined ? Number(it.rate) : Math.round(mrp * (1 - disc / 100));
       const amount = it.amount !== undefined ? Number(it.amount) : Math.round(rate * qty);
       return {
-        description: it.description || `${it.category ? it.category + ' ' : ''}${it.name || it.partNumber || 'Industrial Part'}`,
+        description: resolveItemDescription(it),
         hsn: it.hsn || '8482',
         mrp,
         discountPercentage: disc,
@@ -338,8 +361,8 @@ export const BalumuniInvoice = ({
     pdf.rect(margin, headerY, docWidth, headerH);
     pdf.line(infoColX, headerY, infoColX, headerY + headerH);
 
-    // Official BM Logo image matching website & soft copy
-    const bmLogoData = await loadImageBase64('/bm-logo.png');
+    // Official BM Logo image matching website & soft copy (bundled asset prevents failed loads)
+    const bmLogoData = (await loadImageBase64(bmLogoAsset)) || (await loadImageBase64('/bm-logo.png'));
     if (bmLogoData && bmLogoData.width && bmLogoData.height) {
       const maxLogoW = logoColW - 14;
       const maxLogoH = headerH - 6;
@@ -361,26 +384,11 @@ export const BalumuniInvoice = ({
       pdf.text('BM', margin + logoColW / 2, headerY + 19, { align: 'center' });
     }
 
-    // Company Name in exact Cinzel Font Family matching Website, Quotation & Invoice
-    const companyHeadingImg = renderTextImage({
-      text: 'BALUMUNI AND ASSOCIATES',
-      font: '900 54px "Cinzel", serif',
-      color: '#0F3D68',
-      widthPx: 1440,
-      heightPx: 100,
-      align: 'center',
-      letterSpacing: '2px',
-    });
-    if (companyHeadingImg) {
-      const titleW = infoColW - 8;
-      const titleH = titleW * (companyHeadingImg.height / companyHeadingImg.width);
-      pdf.addImage(companyHeadingImg.dataUrl, 'PNG', infoColX + 4, headerY + 2.5, titleW, titleH);
-    } else {
-      pdf.setFont('times', 'bold');
-      pdf.setFontSize(14);
-      pdf.setTextColor(...navyBlue);
-      pdf.text('BALUMUNI AND ASSOCIATES', infoCenterX, headerY + 8, { align: 'center' });
-    }
+    // Company Name in exact Invoice/Quotation Font Family (Inter / sans-serif)
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(15.5);
+    pdf.setTextColor(...navyBlue);
+    pdf.text('BALUMUNI AND ASSOCIATES', infoCenterX, headerY + 9, { align: 'center' });
 
     // Company Address centered below Company Name
     pdf.setFont('helvetica', 'bold');
@@ -393,18 +401,20 @@ export const BalumuniInvoice = ({
       { align: 'center', maxWidth: infoColW - 10 }
     );
 
-    // Sub-bar ONLY inside Right 2/3 Column (GSTIN | Mail) matching Soft Copy
+    // Sub-bar ONLY inside Right 2/3 Column (5:7 split for GSTIN | Mail so neither overlaps borders)
     const subBarY = headerY + 22.5;
+    const gstinColW = infoColW * (5 / 12); // 52.78mm
+    const mailColX = infoColX + gstinColW; // 126.11mm
     pdf.setLineWidth(0.35);
     pdf.line(infoColX, subBarY, margin + docWidth, subBarY);
-    pdf.line(infoCenterX, subBarY, infoCenterX, headerY + headerH);
+    pdf.line(mailColX, subBarY, mailColX, headerY + headerH);
 
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(7.5);
+    pdf.setFontSize(7);
     pdf.setTextColor(15, 23, 42);
-    pdf.text('GSTIN: 33HONPK5547G2ZK', infoColX + 3, subBarY + 5);
+    pdf.text('GSTIN: 33HONPK5547G2ZK', infoColX + 2.5, subBarY + 5);
     pdf.setTextColor(30, 58, 138);
-    pdf.text('Mail : balumuniandassociates@gmail.com', infoCenterX + 2.5, subBarY + 5);
+    pdf.text('Mail : balumuniandassociates@gmail.com', mailColX + 2.5, subBarY + 5);
 
     // 2. Maroon Title Bar: QUOTATION or INVOICE
     const titleBarY = headerY + headerH; // 40mm
@@ -437,23 +447,10 @@ export const BalumuniInvoice = ({
       pdf.setTextColor(...navyBlue);
       pdf.text('From:', margin + 3, startY + 5);
 
-      const fromNameImg = renderTextImage({
-        text: companyDetails.name,
-        font: '800 32px "Cinzel", serif',
-        color: '#0F3D68',
-        widthPx: 920,
-        heightPx: 56,
-        align: 'left',
-        letterSpacing: '1px',
-      });
-      if (fromNameImg) {
-        const fw = 68;
-        const fh = fw * (fromNameImg.height / fromNameImg.width);
-        pdf.addImage(fromNameImg.dataUrl, 'PNG', margin + 3, startY + 6.5, fw, fh);
-      } else {
-        pdf.setTextColor(0, 0, 0);
-        pdf.text(companyDetails.name, margin + 3, startY + 10);
-      }
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(...navyBlue);
+      pdf.text(companyDetails.name, margin + 3, startY + 10);
 
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(6.8);
@@ -666,68 +663,90 @@ export const BalumuniInvoice = ({
       maxWidth: docWidth - wordsLabelW - 6,
     });
 
-    // 7. Declaration, Delhivery Fleet & Bank Details (50/50 split)
+    // 7. Declaration, Official Partners/Delhivery Image (in space below Declaration) & Bank Details (50/50 split)
     const bottomY = wordsY + wordsH;
-    const bottomH = 44;
+    const bottomH = 56;
     pdf.setFillColor(255, 255, 255);
     pdf.rect(margin, bottomY, docWidth, bottomH, 'D');
     pdf.line(midX, bottomY, midX, bottomY + bottomH);
 
-    // Left: Declaration & Delhivery Card
+    // Left: Declaration + Banner Image in the space below Declaration + Payment & Delhivery Card
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(7.5);
     pdf.setTextColor(15, 23, 42);
-    pdf.text('Declaration:', margin + 3, bottomY + 5);
+    pdf.text('Declaration:', margin + 3, bottomY + 4.5);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(6.5);
     pdf.setTextColor(71, 85, 105);
     pdf.text(
       `We declare that this ${titleText.toLowerCase()} shows the actual price of the goods described and that all particulars are true and correct.`,
       margin + 3,
-      bottomY + 9.5,
+      bottomY + 8.5,
       { maxWidth: 88 }
     );
+
+    // Place official partners & fleet image directly in the space below Declaration
+    try {
+      const bannerData = await loadImageBase64('/invoice-footer-banner.png');
+      if (bannerData && bannerData.width && bannerData.height) {
+        const leftBoxW = midX - margin - 6;
+        const maxBannerH = 24;
+        const ratio = Math.min(leftBoxW / bannerData.width, maxBannerH / bannerData.height);
+        const bannerW = bannerData.width * ratio;
+        const bannerH = bannerData.height * ratio;
+        pdf.addImage(
+          bannerData.dataUrl,
+          'PNG',
+          margin + 3 + (leftBoxW - bannerW) / 2,
+          bottomY + 15.5 + (maxBannerH - bannerH) / 2,
+          bannerW,
+          bannerH
+        );
+      }
+    } catch (e) {
+      console.warn('Could not embed banner image in PDF:', e);
+    }
 
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(6.5);
     pdf.setTextColor(100, 116, 139);
-    pdf.text('PAYMENT:', margin + 3, bottomY + 25.5);
+    pdf.text('PAYMENT:', margin + 3, bottomY + 43.2);
     pdf.setFillColor(219, 234, 254);
-    pdf.roundedRect(margin + 17, bottomY + 22.3, 38, 4.5, 1, 1, 'F');
+    pdf.roundedRect(margin + 17, bottomY + 40.2, 38, 4.2, 1, 1, 'F');
     pdf.setTextColor(30, 58, 138);
-    pdf.text('Bank RTGS / NEFT / UPI', margin + 18.5, bottomY + 25.5);
+    pdf.text('Bank RTGS / NEFT / UPI', margin + 18.5, bottomY + 43.2);
 
     // Dark Delhivery Box matching Soft Copy
     pdf.setFillColor(15, 23, 42);
-    pdf.roundedRect(margin + 3, bottomY + 29, midX - margin - 6, 11.5, 1.5, 1.5, 'F');
+    pdf.roundedRect(margin + 3, bottomY + 45.8, midX - margin - 6, 8.8, 1.5, 1.5, 'F');
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(8);
+    pdf.setFontSize(7.5);
     pdf.setTextColor(251, 191, 36);
-    pdf.text('DELHIVERY', margin + 6, bottomY + 34);
+    pdf.text('DELHIVERY', margin + 6, bottomY + 49.8);
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(6.2);
+    pdf.setFontSize(6);
     pdf.setTextColor(203, 213, 225);
-    pdf.text('Express Pan-India Logistics', margin + 6, bottomY + 38);
+    pdf.text('Express Pan-India Logistics', margin + 6, bottomY + 53.2);
 
     // Right: Signatory & Bank Details
-    const sigBoxH = 16;
+    const sigBoxH = 18;
     pdf.line(midX, bottomY + sigBoxH, margin + docWidth, bottomY + sigBoxH);
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(8);
     pdf.setTextColor(...navyBlue);
-    pdf.text('FOR BALUMUNI & ASSOCIATES', midX + docWidth / 4, bottomY + 5, { align: 'center' });
+    pdf.text('FOR BALUMUNI & ASSOCIATES', midX + docWidth / 4, bottomY + 5.5, { align: 'center' });
     pdf.setFontSize(7);
     pdf.setTextColor(51, 65, 85);
-    pdf.text('(Authorised Signatory)', midX + docWidth / 4, bottomY + 13.5, { align: 'center' });
+    pdf.text('(Authorised Signatory)', midX + docWidth / 4, bottomY + 15, { align: 'center' });
 
     // Bank Account Details Table
-    const bankHeaderH = 5.5;
+    const bankHeaderH = 6;
     pdf.setFillColor(226, 232, 240);
     pdf.rect(midX, bottomY + sigBoxH, docWidth / 2, bankHeaderH, 'FD');
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(7.2);
     pdf.setTextColor(...navyBlue);
-    pdf.text('Bank Account Details', midX + 2.5, bottomY + sigBoxH + 3.8);
+    pdf.text('Bank Account Details', midX + 2.5, bottomY + sigBoxH + 4.1);
 
     const bankRows = [
       ['Bank Name:', 'Federal bank'],
@@ -736,18 +755,18 @@ export const BalumuniInvoice = ({
       ['IFS Code:', 'FDRL0002557'],
       ['Branch:', 'Srivilliputhur'],
     ];
-    const bankRowH = (bottomH - sigBoxH - bankHeaderH) / bankRows.length; // 4.5mm
+    const bankRowH = (bottomH - sigBoxH - bankHeaderH) / bankRows.length; // 6.4mm
     bankRows.forEach(([label, val], idx) => {
       const ry = bottomY + sigBoxH + bankHeaderH + idx * bankRowH;
       pdf.setFillColor(248, 250, 252);
       pdf.rect(midX, ry, docWidth / 2, bankRowH, 'FD');
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(6.8);
+      pdf.setFontSize(7);
       pdf.setTextColor(51, 65, 85);
-      pdf.text(label, midX + 2.5, ry + 3.2);
+      pdf.text(label, midX + 2.5, ry + 4.3);
       pdf.setFont(idx === 2 || idx === 3 ? 'courier' : 'helvetica', 'bold');
       pdf.setTextColor(15, 23, 42);
-      pdf.text(val, midX + 36, ry + 3.2);
+      pdf.text(val, midX + 36, ry + 4.3);
     });
 
     // 8. Computer Generated Notice
@@ -760,9 +779,9 @@ export const BalumuniInvoice = ({
     pdf.setTextColor(71, 85, 105);
     pdf.text(`*This is Computer Generated ${titleText}`, pageWidth / 2, noticeY + 3.8, { align: 'center' });
 
-    // 9. Tamil Tagline Banner
+    // 9. Tamil Tagline Banner — Final row at the bottom (nothing shown below this)
     const tamilY = noticeY + noticeH;
-    const tamilH = 8.5;
+    const tamilH = 9.5;
     pdf.setFillColor(255, 251, 235);
     pdf.rect(margin, tamilY, docWidth, tamilH, 'FD');
     const tamilImg = renderTextImage({
@@ -777,34 +796,6 @@ export const BalumuniInvoice = ({
       const tw = 96;
       const th = tw * (tamilImg.height / tamilImg.width);
       pdf.addImage(tamilImg.dataUrl, 'PNG', pageWidth / 2 - tw / 2, tamilY + (tamilH - th) / 2, tw, th);
-    }
-
-    // 10. Official Partners & Delhivery Logistics Fleet Banner inside bordered footer box
-    const footerBoxY = tamilY + tamilH;
-    const maxBottomY = 287;
-    const availableFooterH = Math.max(18, maxBottomY - footerBoxY);
-    pdf.setFillColor(255, 255, 255);
-    pdf.rect(margin, footerBoxY, docWidth, availableFooterH, 'FD');
-
-    try {
-      const bannerData = await loadImageBase64('/invoice-footer-banner.png');
-      if (bannerData && bannerData.width && bannerData.height) {
-        const maxBannerW = docWidth - 6;
-        const maxBannerH = availableFooterH - 3;
-        const ratio = Math.min(maxBannerW / bannerData.width, maxBannerH / bannerData.height);
-        const bannerW = bannerData.width * ratio;
-        const bannerH = bannerData.height * ratio;
-        pdf.addImage(
-          bannerData.dataUrl,
-          'PNG',
-          margin + (docWidth - bannerW) / 2,
-          footerBoxY + (availableFooterH - bannerH) / 2,
-          bannerW,
-          bannerH
-        );
-      }
-    } catch (e) {
-      console.warn('Could not embed banner image in PDF:', e);
     }
 
     pdf.save(`${titleText}_${formattedEnquiryNo.replace(/\//g, '-')}.pdf`);
@@ -899,7 +890,7 @@ export const BalumuniInvoice = ({
           {/* Official BM Logo Box matching Website & Soft Copy */}
           <div className="col-span-4 p-3 print:p-2 flex flex-col justify-center items-center border-r-2 border-slate-900 bg-white">
             <img
-              src="/bm-logo.png"
+              src={bmLogoAsset}
               alt="Balumuni and Associates Logo"
               className="h-14 sm:h-16 print:h-14 w-auto object-contain mx-auto"
             />
@@ -908,7 +899,7 @@ export const BalumuniInvoice = ({
           {/* Company Details Right Header */}
           <div className="col-span-8 flex flex-col justify-between">
             <div className="p-2 sm:p-3 print:p-2 text-center space-y-1">
-              <h1 className="font-cinzel text-lg sm:text-[22px] print:text-[20px] font-black text-[#0F3D68] tracking-wide uppercase leading-tight">
+              <h1 className="font-sans text-lg sm:text-[22px] print:text-[20px] font-black text-[#0F3D68] tracking-wide uppercase leading-tight">
                 BALUMUNI AND ASSOCIATES
               </h1>
               <p className="text-[10px] sm:text-xs print:text-[10.5px] font-bold text-slate-800 leading-tight max-w-lg mx-auto">
@@ -916,12 +907,12 @@ export const BalumuniInvoice = ({
               </p>
             </div>
 
-            {/* GSTIN and Mail Bar */}
-            <div className="border-t-2 border-slate-900 grid grid-cols-2 text-[10px] sm:text-[11px] print:text-[10.5px] font-bold bg-white">
-              <div className="p-1.5 pl-2.5 border-r-2 border-slate-900 whitespace-nowrap">
+            {/* GSTIN and Mail Bar (5:7 split so neither GSTIN nor Mail ever collides) */}
+            <div className="border-t-2 border-slate-900 grid grid-cols-12 text-[10px] sm:text-[11px] print:text-[10px] font-bold bg-white">
+              <div className="col-span-5 p-1.5 pl-2.5 border-r-2 border-slate-900 whitespace-nowrap">
                 GSTIN: <span className="font-mono font-bold">33HONPK5547G2ZK</span>
               </div>
-              <div className="p-1.5 pl-2.5 text-blue-900 break-words">
+              <div className="col-span-7 p-1.5 pl-2.5 text-blue-900 break-words">
                 Mail : <span className="underline">balumuniandassociates@gmail.com</span>
               </div>
             </div>
@@ -945,7 +936,7 @@ export const BalumuniInvoice = ({
               {/* FROM Column */}
               <div className="col-span-6 p-3 print:p-2.5 border-r-2 border-slate-900 space-y-1">
                 <p className="font-black text-xs text-[#0F3D68] uppercase tracking-wider">From:</p>
-                <p className="font-cinzel font-extrabold text-xs text-[#0F3D68] uppercase tracking-wide">{companyDetails.name}</p>
+                <p className="font-sans font-extrabold text-xs text-[#0F3D68] uppercase tracking-wide">{companyDetails.name}</p>
                 <p className="text-[11px] text-slate-700 leading-snug">{companyDetails.address}</p>
                 <p className="text-[11px] text-slate-800">Phone: <strong>{companyDetails.phone}</strong></p>
                 <p className="text-[11px] text-slate-800">GSTIN: <strong className="font-mono">{companyDetails.gstin}</strong></p>
@@ -1120,13 +1111,22 @@ export const BalumuniInvoice = ({
 
         {/* Declaration, Delhivery Fleet & Bank Details */}
         <div className="grid grid-cols-12 border-x-2 border-b-2 border-slate-900 text-xs">
-          {/* Left Declaration & Fleet */}
-          <div className="col-span-6 p-3 print:p-2 border-r-2 border-slate-900 flex flex-col justify-between space-y-2.5">
+          {/* Left Declaration, Embedded Official Banner Image & Fleet */}
+          <div className="col-span-6 p-3 print:p-2 border-r-2 border-slate-900 flex flex-col justify-between space-y-2">
             <div>
               <p className="font-bold text-slate-950 underline text-[11px]">Declaration:</p>
               <p className="text-[10px] text-slate-600 mt-1 leading-snug">
                 We declare that this {titleText.toLowerCase()} shows the actual price of the goods described and that all particulars are true and correct.
               </p>
+            </div>
+
+            {/* Official Partners & Delhivery Fleet Image placed in the space below Declaration */}
+            <div className="my-1 flex items-center justify-center bg-white rounded border border-slate-200 p-1">
+              <img
+                src="/invoice-footer-banner.png"
+                alt="Balumuni Official Services & Delhivery Fleet"
+                className="w-full max-h-28 print:max-h-24 object-contain mx-auto"
+              />
             </div>
 
             {/* Customer Uploaded Images Gallery if present (Req 5 & 8) */}
@@ -1221,20 +1221,11 @@ export const BalumuniInvoice = ({
           *This is Computer Generated {titleText}
         </div>
 
-        {/* Tamil Tagline at the Bottom */}
+        {/* Tamil Tagline at the Very Bottom (Nothing rendered below this) */}
         <div className="border-x-2 border-b-2 border-slate-900 bg-gradient-to-r from-amber-50 via-white to-amber-50 py-2 print:py-1.5 px-4 text-center">
           <p className="text-base sm:text-lg print:text-base font-black text-[#7D0038] tracking-wide font-sans">
             உங்கள் நம்பிக்கையில் எங்கள் பயணம்!
           </p>
-        </div>
-
-        {/* Official Footer Banner with Partners & Delhivery Logistics Fleet matching Reference */}
-        <div className="border-x-2 border-b-2 border-slate-900 bg-white p-2 print:p-1.5 flex items-center justify-center">
-          <img
-            src="/invoice-footer-banner.png"
-            alt="Balumuni Official Services & Delhivery Fleet"
-            className="w-full max-h-40 print:max-h-28 object-contain mx-auto"
-          />
         </div>
 
       </div>
