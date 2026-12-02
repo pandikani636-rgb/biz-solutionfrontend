@@ -271,7 +271,7 @@ export const QuotationExcelViewer = ({
               {/* Row 1: Company Name */}
               <tr>
                 <td className="border border-slate-300 bg-slate-100 text-center font-mono text-[11px] text-slate-500 py-1.5">1</td>
-                <td colSpan={9} className="border border-slate-300 bg-[#0F3D68] text-white font-black text-sm px-3 py-2 text-center tracking-wider uppercase">
+                <td colSpan={9} className="border border-slate-300 bg-[#0F3D68] text-white font-cinzel font-black text-sm px-3 py-2 text-center tracking-wider uppercase">
                   BALUMUNI AND ASSOCIATES — INDUSTRIAL POWER TRANSMISSION &amp; BEARINGS
                 </td>
               </tr>

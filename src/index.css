@@ -234,6 +234,7 @@
     background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 100% !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     color-adjust: exact !important;
@@ -246,10 +247,11 @@
   body.balumuni-printing #balumuni-print-root {
     display: block !important;
     width: 100% !important;
-    max-width: 100% !important;
+    max-width: 198mm !important;
     margin: 0 auto !important;
     padding: 0 !important;
     background: #ffffff !important;
+    box-sizing: border-box !important;
   }
 
   #balumuni-print-root,
@@ -259,6 +261,16 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     color-adjust: exact !important;
+  }
+
+  .balumuni-printable-doc {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }
 

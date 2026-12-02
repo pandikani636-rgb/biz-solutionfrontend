@@ -918,37 +918,6 @@ export const PdfCatalogViewer = ({
           </div>
         </div>
 
-        {/* Uploaded Admin PDF Catalogs — Uniform 3-Column Grid */}
-        {availableCatalogs.length > 0 && (
-          <div className="space-y-2.5 pt-3.5 border-t border-white/15">
-            <span className="text-[11px] font-black uppercase tracking-wider text-blue-200 block">
-              Manufacturer PDF Catalogs ({availableCatalogs.length}):
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {availableCatalogs.map((catalog) => {
-                const isSelected = String(catalog._id) === String(selectedCatalogId);
-                const displayName = catalog.title || (catalog.fileName ? catalog.fileName.replace(/\.pdf$/i, '') : catalog.brand) || 'Catalog PDF';
-                return (
-                  <button
-                    key={catalog._id}
-                    type="button"
-                    onClick={() => handleCatalogButtonClick(catalog.brand || displayName, catalog._id)}
-                    className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2.5 cursor-pointer text-left ${
-                      isSelected
-                        ? 'bg-amber-400 text-slate-950 font-black shadow-lg ring-2 ring-amber-300'
-                        : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
-                    }`}
-                    title={`Display data from ${catalog.fileName || displayName}`}
-                  >
-                    <FileText className={`w-4 h-4 shrink-0 ${isSelected ? 'text-slate-950' : 'text-amber-400'}`} />
-                    <span className="truncate">{displayName}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* Dynamic Sections Bar inside the Catalog Box — Shows sections of the clicked PDF / Brand */}
         {currentSections && currentSections.length > 0 && (
           <div className="space-y-2.5 pt-3.5 border-t border-white/15 text-xs animate-fadeIn">
