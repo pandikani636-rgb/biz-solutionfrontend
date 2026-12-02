@@ -19,6 +19,7 @@ import {
   Filter,
   Trash2,
   FileSpreadsheet,
+  Edit,
 } from 'lucide-react';
 import api from '../../services/api';
 import { Button } from '../../components/common/Button';
@@ -28,6 +29,7 @@ import { Pagination } from '../../components/common/Pagination';
 import { ProductsTableDropdown } from '../../components/common/ProductsTableDropdown';
 import { BalumuniInvoice } from '../../components/common/BalumuniInvoice';
 import { QuotationExcelViewer } from '../../components/common/QuotationExcelViewer';
+import { EditQuotationModal } from '../../components/common/EditQuotationModal';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts';
 
@@ -59,6 +61,7 @@ export const AdminInvoicesPage = () => {
   // Invoice / Quotation Document Modal State
   const [viewingQuotation, setViewingQuotation] = useState(null);
   const [viewMode, setViewMode] = useState('invoice'); // 'invoice' | 'quotation'
+  const [editingQuotation, setEditingQuotation] = useState(null);
   const [generatingId, setGeneratingId] = useState(null);
   const [isManualInvoiceOpen, setIsManualInvoiceOpen] = useState(false);
   const [manualInvoiceForm, setManualInvoiceForm] = useState(createManualInvoiceForm);
@@ -452,6 +455,17 @@ export const AdminInvoicesPage = () => {
                               <Eye className="w-3 h-3" />
                               <span>Quotation</span>
                             </button>
+
+                            {/* Edit Button */}
+                            <button
+                              type="button"
+                              onClick={() => setEditingQuotation(q)}
+                              className="px-2.5 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition-all flex items-center gap-1 cursor-pointer"
+                              title="Edit Billing Address, To, Invoice/Enq/Date/Delivery & Items"
+                            >
+                              <Edit className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -742,11 +756,25 @@ export const AdminInvoicesPage = () => {
                 onClose={() => setViewingQuotation(null)}
                 onGenerateInvoice={() => handleGenerateInvoice(viewingQuotation._id)}
                 onSendEmail={() => handleSendEmail(viewingQuotation)}
+                onEdit={() => setEditingQuotation(viewingQuotation)}
               />
             )}
           </div>
         </div>
       )}
+
+      <EditQuotationModal
+        isOpen={Boolean(editingQuotation)}
+        quotation={editingQuotation}
+        mode={viewMode === 'invoice' || editingQuotation?.invoiceGenerated ? 'invoice' : 'quotation'}
+        onClose={() => setEditingQuotation(null)}
+        onSaved={(updatedDoc) => {
+          if (updatedDoc && viewingQuotation?._id === updatedDoc._id) {
+            setViewingQuotation(updatedDoc);
+          }
+          fetchInvoices();
+        }}
+      />
     </div>
   );
 };

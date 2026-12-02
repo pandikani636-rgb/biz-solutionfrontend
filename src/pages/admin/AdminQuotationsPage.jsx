@@ -34,6 +34,7 @@ import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
 import { BalumuniInvoice } from '../../components/common/BalumuniInvoice';
 import { QuotationExcelViewer } from '../../components/common/QuotationExcelViewer';
+import { EditQuotationModal } from '../../components/common/EditQuotationModal';
 import { Pagination } from '../../components/common/Pagination';
 import { ProductsTableDropdown } from '../../components/common/ProductsTableDropdown';
 import { formatCurrency, formatDateTime, formatDate } from '../../utils/formatters';
@@ -96,19 +97,6 @@ export const AdminQuotationsPage = () => {
   // Edit Quotation Modal (Requirement 6)
   const [editingQuotation, setEditingQuotation] = useState(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [editFormData, setEditFormData] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    companyName: '',
-    deliveryLocation: '',
-    gstin: '',
-    status: 'new',
-    paymentTerms: '7 DAYS CREDIT',
-    deliveryTerms: 'DOORSTEP TO MADURAI',
-    items: [],
-  });
-  const [savingEdit, setSavingEdit] = useState(false);
 
   // Admin Manual Create Quotation Modal (Requirement 11)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -489,117 +477,14 @@ export const AdminQuotationsPage = () => {
   // Edit Quotation Modal (Requirement 6)
   const handleOpenEditModal = (q) => {
     setEditingQuotation(q);
-    const existingItems = Array.isArray(q.items) && q.items.length > 0 ? q.items : [
-      {
-        category: q.brand || 'Industrial Parts',
-        partNumber: q.partNumber || 'PART-001',
-        name: q.subject || 'Standard Industrial Product',
-        description: q.message || '',
-        hsn: '8482',
-        quantity: q.quantity || 1,
-        mrp: q.targetPrice || 1000,
-        discountPercentage: 48,
-        rate: Math.round((q.targetPrice || 1000) * 0.52),
-        amount: Math.round((q.targetPrice || 1000) * 0.52) * (q.quantity || 1),
-      },
-    ];
-
-    setEditFormData({
-      name: q.name || '',
-      phone: q.phone || '',
-      email: q.email || '',
-      companyName: q.companyName || '',
-      deliveryLocation: q.deliveryLocation || '',
-      gstin: q.gstin || '',
-      status: q.status || 'new',
-      paymentTerms: q.paymentTerms || '7 DAYS CREDIT',
-      deliveryTerms: q.deliveryTerms || 'DOORSTEP TO CLIENT',
-      items: existingItems,
-    });
     setIsEditModalOpen(true);
   };
 
-  const handleUpdateEditItem = (index, field, value) => {
-    const updated = [...editFormData.items];
-    updated[index] = { ...updated[index], [field]: value };
-
-    // Recompute rate and amount if mrp, discount, or qty changed
-    if (field === 'mrp' || field === 'discountPercentage' || field === 'quantity') {
-      const mrp = Number(field === 'mrp' ? value : updated[index].mrp) || 0;
-      const disc = Number(field === 'discountPercentage' ? value : updated[index].discountPercentage) || 0;
-      const qty = Number(field === 'quantity' ? value : updated[index].quantity) || 1;
-      const rate = Math.round(mrp * (1 - disc / 100));
-      updated[index].rate = rate;
-      updated[index].amount = rate * qty;
+  const handleQuotationSaved = (updatedDoc) => {
+    if (updatedDoc && viewingQuotation?._id === updatedDoc._id) {
+      setViewingQuotation(updatedDoc);
     }
-    setEditFormData({ ...editFormData, items: updated });
-  };
-
-  const handleAddEditItem = () => {
-    setEditFormData({
-      ...editFormData,
-      items: [
-        ...editFormData.items,
-        {
-          category: 'PIX V-Belt',
-          partNumber: '',
-          name: '',
-          hsn: '8482',
-          quantity: 1,
-          mrp: 1000,
-          discountPercentage: 48,
-          rate: 520,
-          amount: 520,
-        },
-      ],
-    });
-  };
-
-  const handleRemoveEditItem = (index) => {
-    setEditFormData({
-      ...editFormData,
-      items: editFormData.items.filter((_, idx) => idx !== index),
-    });
-  };
-
-  const handleSaveEditSubmit = async (e) => {
-    e.preventDefault();
-    setSavingEdit(true);
-    try {
-      const subtotal = editFormData.items.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
-      const taxRate = 18;
-      const taxAmount = Math.round(subtotal * 0.18 * 100) / 100;
-      const totalAmount = Math.round((subtotal + taxAmount) * 100) / 100;
-
-      const payload = {
-        name: editFormData.name,
-        phone: editFormData.phone,
-        email: editFormData.email,
-        companyName: editFormData.companyName,
-        deliveryLocation: editFormData.deliveryLocation,
-        gstin: editFormData.gstin,
-        status: editFormData.status,
-        paymentTerms: editFormData.paymentTerms,
-        deliveryTerms: editFormData.deliveryTerms,
-        items: editFormData.items,
-        subtotal,
-        taxRate,
-        taxAmount,
-        totalAmount,
-        approvedPrice: totalAmount,
-      };
-
-      const res = await api.put(`/enquiries/${editingQuotation._id}`, payload);
-      if (res.data?.success) {
-        showSuccessAlert('Quotation Updated!', 'Quotation details and pricing have been updated.');
-        setIsEditModalOpen(false);
-        fetchQuotations();
-      }
-    } catch (err) {
-      showErrorAlert('Update Failed', err.response?.data?.message || err.message);
-    } finally {
-      setSavingEdit(false);
-    }
+    fetchQuotations();
   };
 
   // Admin Manual Create Quotation (Requirement 11)
@@ -1320,6 +1205,7 @@ export const AdminQuotationsPage = () => {
                 onClose={() => setViewingQuotation(null)}
                 onGenerateInvoice={() => handleGenerateInvoice(viewingQuotation._id)}
                 onSendEmail={() => handleSendEmail(viewingQuotation)}
+                onEdit={() => handleOpenEditModal(viewingQuotation)}
               />
             )}
           </div>
@@ -1535,229 +1421,14 @@ export const AdminQuotationsPage = () => {
         </form>
       </Modal>
 
-      {/* EDIT QUOTATION MODAL (Requirement 6) */}
-      {isEditModalOpen && (
-        <Modal
-          isOpen={isEditModalOpen}
-          onClose={() => setIsEditModalOpen(false)}
-          title={`EDIT QUOTATION: ${formatQuotationNumber(editingQuotation)}`}
-          maxWidth="max-w-3xl"
-        >
-          <form onSubmit={handleSaveEditSubmit} className="space-y-4 text-xs">
-            {/* Customer Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Customer Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={editFormData.name}
-                  onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Phone Number *</label>
-                <input
-                  type="text"
-                  required
-                  value={editFormData.phone}
-                  onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Email Address</label>
-                <input
-                  type="email"
-                  value={editFormData.email}
-                  onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Company Name</label>
-                <input
-                  type="text"
-                  value={editFormData.companyName}
-                  onChange={(e) => setEditFormData({ ...editFormData, companyName: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Delivery City / Hub</label>
-                <input
-                  type="text"
-                  value={editFormData.deliveryLocation}
-                  onChange={(e) => setEditFormData({ ...editFormData, deliveryLocation: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">GSTIN Number</label>
-                <input
-                  type="text"
-                  value={editFormData.gstin}
-                  onChange={(e) => setEditFormData({ ...editFormData, gstin: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                />
-              </div>
-            </div>
-
-            {/* Quotation Status Selector (Requirement 6) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Quotation Status</label>
-                <select
-                  value={editFormData.status}
-                  onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold"
-                >
-                  <option value="new">Pending Review (New)</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="approved">Approved</option>
-                  <option value="rejected">Rejected</option>
-                  <option value="closed">Closed / Fulfilled</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Payment Terms</label>
-                <input
-                  type="text"
-                  value={editFormData.paymentTerms}
-                  onChange={(e) => setEditFormData({ ...editFormData, paymentTerms: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Delivery Terms</label>
-                <input
-                  type="text"
-                  value={editFormData.deliveryTerms}
-                  onChange={(e) => setEditFormData({ ...editFormData, deliveryTerms: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
-                />
-              </div>
-            </div>
-
-            {/* Line Items Adder / Editor */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-black text-navy uppercase tracking-wider text-xs">
-                  Line Items & Pricing Configuration
-                </span>
-                <button
-                  type="button"
-                  onClick={handleAddEditItem}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Line Item</span>
-                </button>
-              </div>
-
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {editFormData.items.map((item, idx) => (
-                  <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-12 gap-2 items-center">
-                    <div className="col-span-3">
-                      <label className="text-[10px] text-slate-500 font-bold block">Part #</label>
-                      <input
-                        type="text"
-                        value={item.partNumber}
-                        onChange={(e) => handleUpdateEditItem(idx, 'partNumber', e.target.value)}
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs"
-                      />
-                    </div>
-                    <div className="col-span-3">
-                      <label className="text-[10px] text-slate-500 font-bold block">Description</label>
-                      <input
-                        type="text"
-                        value={item.name}
-                        onChange={(e) => handleUpdateEditItem(idx, 'name', e.target.value)}
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <label className="text-[10px] text-slate-500 font-bold block">MRP (₹)</label>
-                      <input
-                        type="number"
-                        value={item.mrp}
-                        onChange={(e) => handleUpdateEditItem(idx, 'mrp', e.target.value)}
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs"
-                      />
-                    </div>
-                    <div className="col-span-1">
-                      <label className="text-[10px] text-slate-500 font-bold block">Disc%</label>
-                      <input
-                        type="number"
-                        value={item.discountPercentage}
-                        onChange={(e) => handleUpdateEditItem(idx, 'discountPercentage', e.target.value)}
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs"
-                      />
-                    </div>
-                    <div className="col-span-1">
-                      <label className="text-[10px] text-slate-500 font-bold block">Qty</label>
-                      <input
-                        type="number"
-                        min="1"
-                        value={item.quantity}
-                        onChange={(e) => handleUpdateEditItem(idx, 'quantity', e.target.value)}
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono text-xs"
-                      />
-                    </div>
-                    <div className="col-span-1 text-right">
-                      <label className="text-[10px] text-slate-500 font-bold block">Amount</label>
-                      <span className="font-mono font-bold text-xs text-navy">₹{item.amount}</span>
-                    </div>
-                    <div className="col-span-1 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveEditItem(idx)}
-                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                        title="Delete Item"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Grand Total Summary */}
-            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-700">
-                Total Line Items: {editFormData.items.length}
-              </span>
-              <div className="text-right">
-                <span className="text-[10px] text-slate-500 block">Grand Total with 18% GST:</span>
-                <span className="text-base font-black font-mono text-primary">
-                  {formatCurrency(
-                    Math.round(
-                      editFormData.items.reduce((acc, it) => acc + (Number(it.amount) || 0), 0) * 1.18 * 100
-                    ) / 100
-                  )}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setIsEditModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="accent"
-                size="sm"
-                isLoading={savingEdit}
-                className="bg-navy hover:bg-slate-800 text-white font-black"
-              >
-                Save Quotation Changes
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      )}
+      {/* EDIT QUOTATION / INVOICE MODAL (Requirement 6) */}
+      <EditQuotationModal
+        isOpen={isEditModalOpen}
+        quotation={editingQuotation}
+        mode={viewMode === 'invoice' || editingQuotation?.invoiceGenerated ? 'invoice' : 'quotation'}
+        onClose={() => setIsEditModalOpen(false)}
+        onSaved={handleQuotationSaved}
+      />
 
       {/* ADMIN MANUAL CREATE QUOTATION MODAL (Requirement 11) */}
       {isCreateModalOpen && (

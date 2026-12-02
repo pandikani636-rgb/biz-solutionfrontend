@@ -29,6 +29,7 @@ export const QuotationExcelViewer = ({
   const titleLabel = isInvoiceMode ? 'TAX INVOICE' : 'QUOTATION';
 
   const getEnquiryNo = (d) => {
+    if (d.enquiryNumber && String(d.enquiryNumber).trim()) return String(d.enquiryNumber).trim();
     const createdAt = d.createdAt ? new Date(d.createdAt) : new Date();
     const month = createdAt.getMonth() + 1;
     const year = String(createdAt.getFullYear()).slice(-2);
@@ -305,7 +306,7 @@ export const QuotationExcelViewer = ({
                 <td className="border border-slate-300 px-2 py-1 font-bold bg-emerald-50 text-emerald-950">Enq No</td>
                 <td className="border border-slate-300 px-2 py-1 font-mono font-bold">{enqNo}</td>
                 <td className="border border-slate-300 px-2 py-1 font-bold bg-emerald-50 text-emerald-950">Date</td>
-                <td className="border border-slate-300 px-2 py-1 font-mono">{formatDate(data.createdAt)}</td>
+                <td className="border border-slate-300 px-2 py-1 font-mono">{formatDate(isInvoiceMode ? (data.invoiceDate || data.quotationDate || data.createdAt) : (data.quotationDate || data.invoiceDate || data.createdAt))}</td>
               </tr>
 
               {/* Row 4: Client Details */}

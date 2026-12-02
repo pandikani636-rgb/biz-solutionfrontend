@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Printer, Download, FileText, Send, CheckCircle2, ShieldCheck, Mail, Phone, Image as ImageIcon } from 'lucide-react';
+import { Printer, Download, FileText, Send, CheckCircle2, ShieldCheck, Mail, Phone, Image as ImageIcon, Pencil } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -160,6 +160,7 @@ export const BalumuniInvoice = ({
   onClose,
   onGenerateInvoice,
   onSendEmail,
+  onEdit,
   isCustomerView = false,
 }) => {
   const invoicePrintRef = useRef(null);
@@ -170,9 +171,12 @@ export const BalumuniInvoice = ({
   const titleText = isInvoiceMode ? 'INVOICE' : 'QUOTATION';
 
   // Format Sequential Enquiry Number in user's requested format: {nth Quotation}/{nth Month}/{2-digit Year}
-  // strictly matching user requirement: e.g. 1/11/26 or 1/10/26
+  // strictly matching user requirement: e.g. 1/11/26 or 1/10/26 (or custom edited enquiryNumber if set)
   const getEnquiryFormattedNumber = (d) => {
     if (!d) return '1/11/26';
+    if (d.enquiryNumber && String(d.enquiryNumber).trim()) {
+      return String(d.enquiryNumber).trim();
+    }
     const createdAt = d.createdAt ? new Date(d.createdAt) : new Date();
     const month = createdAt.getMonth() + 1;
     const year = String(createdAt.getFullYear()).slice(-2);
@@ -192,12 +196,18 @@ export const BalumuniInvoice = ({
   const rawQuotationNumber = doc.quotationNumber || `QT-${formattedEnquiryNo.replace(/\//g, '-')}`;
   const invoiceNumber = doc.invoiceNumber || (isInvoiceMode ? `INV-${formattedEnquiryNo.replace(/\//g, '-')}` : '');
 
-  // Extract Customer / Party Info
+  // Extract Customer / Party Info (To)
   const customerName = doc.companyName || doc.name || doc.customer?.name || 'SADHURAGIRI COIL';
   const customerAddress = doc.deliveryLocation || (doc.customer?.address ? `${doc.customer.address.street || ''} ${doc.customer.address.city || ''}`.trim() : '') || 'SRIVILLIPUTHUR';
   const customerPhone = doc.phone || doc.customer?.phone || '';
   const customerEmail = doc.email || doc.customer?.email || '';
   const customerGstin = doc.gstin || '';
+
+  // Billing Address (defaults to To details unless separately edited)
+  const billingName = doc.billingName || customerName;
+  const billingAddress = doc.billingAddress || customerAddress;
+  const billingPhone = doc.billingPhone || customerPhone;
+  const billingGstin = doc.billingGstin || customerGstin;
 
   // Company Details (From)
   const companyDetails = {
@@ -253,7 +263,10 @@ export const BalumuniInvoice = ({
 
   const paymentTerms = doc.paymentTerms || '7 DAYS CREDIT';
   const deliveryTerms = doc.deliveryTerms || 'SELF TO SRIVIL';
-  const dateFormatted = formatDate(doc.invoiceDate || doc.issuedDate || doc.createdAt || new Date()).replace(/\//g, '.');
+  const activeDocDate = isInvoiceMode
+    ? (doc.invoiceDate || doc.quotationDate || doc.issuedDate || doc.createdAt || new Date())
+    : (doc.quotationDate || doc.invoiceDate || doc.issuedDate || doc.createdAt || new Date());
+  const dateFormatted = formatDate(activeDocDate).replace(/\//g, '.');
   const enqDateFormatted = formatDate(doc.createdAt || doc.issuedDate || new Date()).replace(/\//g, '.');
 
   // Customer images if attached
@@ -430,112 +443,140 @@ export const BalumuniInvoice = ({
     pdf.setTextColor(...navyBlue);
     pdf.text(titleText, pageWidth / 2, titleBarY + 5.6, { align: 'center' });
 
-    // 3. Details Section (50/50 Split matching col-span-6 / col-span-6)
+    // 3. Details Section: 3 Equal Columns (Billing Address | To | Right Meta: Invoice No, Date, Enq No, Delivery)
     let startY = titleBarY + titleBarH; // 48.5mm
-    const midX = pageWidth / 2; // 105mm
+    const midX = pageWidth / 2; // 105mm (used by bottom declaration/bank section)
+    const colW = docWidth / 3; // 63.33mm per column
+    const col1X = margin; // 10mm
+    const col2X = margin + colW; // 73.33mm
+    const col3X = margin + colW * 2; // 136.67mm
+
     pdf.setDrawColor(...borderColor);
     pdf.setLineWidth(0.35);
 
-    if (isInvoiceMode) {
-      const detailsH = 30;
-      pdf.rect(margin, startY, docWidth, detailsH);
-      pdf.line(midX, startY, midX, startY + detailsH);
-
-      // Left Column: FROM
+    const measureAddressColumn = (partyName, partyAddress, partyPhone, partyGstin, extraEmail = '') => {
+      let h = 4.8 + 4.5;
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
-      pdf.setTextColor(...navyBlue);
-      pdf.text('From:', margin + 3, startY + 5);
-
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(...navyBlue);
-      pdf.text(companyDetails.name, margin + 3, startY + 10);
+      pdf.setFontSize(8.2);
+      const nameLines = pdf.splitTextToSize(String(partyName || '').toUpperCase(), colW - 5);
+      h += nameLines.length * 3.8;
 
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(6.8);
-      pdf.setTextColor(51, 65, 85);
-      pdf.text(companyDetails.address, margin + 3, startY + 14.5, { maxWidth: 88 });
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(`Phone: ${companyDetails.phone}`, margin + 3, startY + 23.5);
-      pdf.text(`GSTIN: ${companyDetails.gstin}`, margin + 3, startY + 27.5);
+      const addrLines = pdf.splitTextToSize(String(partyAddress || '').toUpperCase(), colW - 5);
+      h += addrLines.length * 3.2 + 0.8;
 
-      // Right Column: TO + Invoice Meta
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
-      pdf.setTextColor(...navyBlue);
-      pdf.text('To:', midX + 3, startY + 5);
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(customerName.toUpperCase(), midX + 3, startY + 10);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(6.8);
-      pdf.setTextColor(51, 65, 85);
-      pdf.text(customerAddress, midX + 3, startY + 14, { maxWidth: 88 });
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(`Phone: ${customerPhone || 'N/A'}  |  GSTIN: ${customerGstin || 'Unregistered'}`, midX + 3, startY + 22);
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(
-        `Invoice No.: ${invoiceNumber || 'INV-001'}  |  Enq No.: ${formattedEnquiryNo}  |  Date: ${dateFormatted}`,
-        midX + 3,
-        startY + 27
-      );
-
-      startY += detailsH;
-    } else {
-      const detailsH = 27.5;
-      const rowH = detailsH / 5; // 5.5mm per row
-      const rightMidX = midX + (docWidth / 2) / 2; // 152.5mm
-
-      pdf.rect(margin, startY, docWidth, detailsH);
-      pdf.line(midX, startY, midX, startY + detailsH);
-
-      // Left Column: TO
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
-      pdf.setTextColor(...navyBlue);
-      pdf.text('TO', margin + 3, startY + 5);
-      pdf.setFontSize(9);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(customerName.toUpperCase(), margin + 3, startY + 10);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(7.5);
-      pdf.setTextColor(30, 41, 59);
-      pdf.text(customerAddress.toUpperCase(), margin + 3, startY + 14.5, { maxWidth: 88 });
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(7);
-      let leftMetaY = startY + 21;
-      if (customerPhone) {
-        pdf.text(`Phone: ${customerPhone}`, margin + 3, leftMetaY);
-        leftMetaY += 3.5;
+      if (partyPhone) h += 3.5;
+      if (extraEmail) {
+        const emailLines = pdf.splitTextToSize(`Email: ${extraEmail}`, colW - 5);
+        h += emailLines.length * 3.2;
       }
-      if (customerGstin) {
-        pdf.text(`GSTIN: ${customerGstin}`, margin + 3, leftMetaY);
-      }
+      if (partyGstin) h += 3.5;
+      return { h: h + 1.8, nameLines, addrLines };
+    };
 
-      // Right Column: 5-row bordered grid strictly matching Soft Copy
-      for (let r = 1; r < 5; r++) {
-        pdf.line(midX, startY + rowH * r, margin + docWidth, startY + rowH * r);
-      }
-      pdf.line(rightMidX, startY, rightMidX, startY + rowH * 2);
+    const col1Layout = measureAddressColumn(billingName, billingAddress, billingPhone, billingGstin);
+    const col2Layout = measureAddressColumn(
+      customerName,
+      customerAddress,
+      customerPhone,
+      customerGstin,
+      !isInvoiceMode ? customerEmail : ''
+    );
 
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(7.5);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text('Invoice No.: —', midX + 2.5, startY + 3.8);
-      pdf.text(`Date: ${dateFormatted}`, rightMidX + 2.5, startY + 3.8);
-
-      pdf.setTextColor(...maroonColor);
-      pdf.text(`Enq No.: ${formattedEnquiryNo}`, midX + 2.5, startY + rowH + 3.8);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(`Enq Dt: ${enqDateFormatted}`, rightMidX + 2.5, startY + rowH + 3.8);
-
-      pdf.text(`Delivery: ${deliveryTerms.toUpperCase()}`, midX + 2.5, startY + rowH * 2 + 3.8);
-      pdf.text(`Payment Term: ${paymentTerms.toUpperCase()}`, midX + 2.5, startY + rowH * 3 + 3.8);
-      pdf.text('Note: 100% Genuine Certified Industrial Parts', midX + 2.5, startY + rowH * 4 + 3.8);
-
-      startY += detailsH;
+    const metaRows = [
+      {
+        label: 'Invoice No.:',
+        value: isInvoiceMode ? (invoiceNumber || 'INV-001') : (invoiceNumber || '—'),
+        valueColor: navyBlue,
+        mono: true,
+      },
+      { label: 'Date:', value: dateFormatted, valueColor: [15, 23, 42] },
+      { label: 'Enq No.:', value: formattedEnquiryNo, valueColor: maroonColor },
+      { label: 'Delivery:', value: deliveryTerms.toUpperCase(), valueColor: [15, 23, 42] },
+    ];
+    if (!isInvoiceMode) {
+      metaRows.push({ label: 'Payment Term:', value: paymentTerms.toUpperCase(), valueColor: [15, 23, 42] });
     }
+
+    const rowH = isInvoiceMode ? 7 : 6;
+    const detailsH = Math.max(28, col1Layout.h, col2Layout.h, metaRows.length * rowH);
+    const actualRowH = detailsH / metaRows.length;
+
+    pdf.rect(margin, startY, docWidth, detailsH);
+    pdf.line(col2X, startY, col2X, startY + detailsH);
+    pdf.line(col3X, startY, col3X, startY + detailsH);
+
+    const drawAddressColumn = (x, label, layout, partyPhone, partyGstin, extraEmail = '') => {
+      let y = startY + 4.8;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(...navyBlue);
+      pdf.text(label, x + 2.5, y);
+
+      y += 4.5;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(8.2);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text(layout.nameLines, x + 2.5, y);
+      y += layout.nameLines.length * 3.8;
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(6.8);
+      pdf.setTextColor(51, 65, 85);
+      pdf.text(layout.addrLines, x + 2.5, y);
+      y += layout.addrLines.length * 3.2 + 0.8;
+
+      pdf.setTextColor(15, 23, 42);
+      if (partyPhone) {
+        pdf.text(`Phone: ${partyPhone}`, x + 2.5, y);
+        y += 3.5;
+      }
+      if (extraEmail) {
+        const emailLines = pdf.splitTextToSize(`Email: ${extraEmail}`, colW - 5);
+        pdf.text(emailLines, x + 2.5, y);
+        y += emailLines.length * 3.2;
+      }
+      if (partyGstin) {
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(`GSTIN: ${partyGstin}`, x + 2.5, y);
+      }
+    };
+
+    // Column 1: Billing Address
+    drawAddressColumn(col1X, 'BILLING ADDRESS:', col1Layout, billingPhone, billingGstin);
+    // Column 2: To
+    drawAddressColumn(
+      col2X,
+      'TO:',
+      col2Layout,
+      customerPhone,
+      customerGstin,
+      !isInvoiceMode ? customerEmail : ''
+    );
+
+    // Column 3: Right Side Meta Rows (Invoice No., Date, Enq No., Delivery)
+    metaRows.forEach((row, idx) => {
+      const ry = startY + idx * actualRowH;
+      if (idx > 0) {
+        pdf.line(col3X, ry, margin + docWidth, ry);
+      }
+      const textY = ry + actualRowH / 2 + 1.2;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(7.2);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text(row.label, col3X + 2.5, textY);
+
+      const labelW = pdf.getTextWidth(`${row.label} `);
+      pdf.setFont(row.mono ? 'courier' : 'helvetica', 'bold');
+      pdf.setFontSize(7.2);
+      pdf.setTextColor(...row.valueColor);
+      pdf.text(String(row.value || '—'), col3X + 2.5 + labelW, textY, {
+        maxWidth: colW - 5 - labelW,
+      });
+    });
+
+    startY += detailsH;
 
     // 4. Itemized Table using autoTable (190mm exact width)
     const tableHeaders = [['SI No', 'Description', 'HSN', 'MRP', 'DISC%', 'RATE', 'QTY', 'AMOUNT']];
@@ -821,6 +862,19 @@ export const BalumuniInvoice = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Admin Edit Details Trigger */}
+          {!isCustomerView && onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 text-white font-black text-xs hover:bg-slate-700 transition-smooth shadow-xs cursor-pointer"
+              title={`Edit ${titleText} Details`}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>Edit {titleText}</span>
+            </button>
+          )}
+
           {/* Admin Invoice Generation Trigger (Req 10) */}
           {!isCustomerView && !isInvoiceMode && onGenerateInvoice && (
             <button
@@ -928,68 +982,64 @@ export const BalumuniInvoice = ({
           </div>
         </div>
 
-        {/* Details Section: Two Column Layout */}
+        {/* Details Section: Three Column Layout (Billing Address | To | Invoice/Date/Enq/Delivery) */}
         <div className="grid grid-cols-12 border-x-2 border-b-2 border-slate-900 text-xs">
-          {isInvoiceMode ? (
-            /* INVOICE MODE: FROM (Company) and TO (Customer) SIDE BY SIDE (Req 10) */
-            <>
-              {/* FROM Column */}
-              <div className="col-span-6 p-3 print:p-2.5 border-r-2 border-slate-900 space-y-1">
-                <p className="font-black text-xs text-[#0F3D68] uppercase tracking-wider">From:</p>
-                <p className="font-sans font-extrabold text-xs text-[#0F3D68] uppercase tracking-wide">{companyDetails.name}</p>
-                <p className="text-[11px] text-slate-700 leading-snug">{companyDetails.address}</p>
-                <p className="text-[11px] text-slate-800">Phone: <strong>{companyDetails.phone}</strong></p>
-                <p className="text-[11px] text-slate-800">GSTIN: <strong className="font-mono">{companyDetails.gstin}</strong></p>
-              </div>
+          {/* Column 1: Billing Address */}
+          <div className="col-span-4 p-3 print:p-2.5 border-r-2 border-slate-900 space-y-1">
+            <p className="font-black text-xs text-[#0F3D68] uppercase tracking-wider">Billing Address:</p>
+            <p className="font-extrabold text-sm text-slate-950 uppercase">{billingName}</p>
+            <p className="text-[11px] text-slate-700 leading-snug uppercase">{billingAddress}</p>
+            {billingPhone && <p className="text-[11px] text-slate-800">Phone: {billingPhone}</p>}
+            {billingGstin && (
+              <p className="text-[11px] text-slate-800">
+                GSTIN: <strong className="font-mono">{billingGstin}</strong>
+              </p>
+            )}
+          </div>
 
-              {/* TO Column + Meta Details */}
-              <div className="col-span-6 p-3 print:p-2.5 space-y-1">
-                <p className="font-black text-xs text-[#0F3D68] uppercase tracking-wider">To:</p>
-                <p className="font-extrabold text-sm text-slate-950 uppercase">{customerName}</p>
-                <p className="text-[11px] text-slate-700 leading-snug">{customerAddress}</p>
-                {customerPhone && <p className="text-[11px] text-slate-800">Phone: {customerPhone}</p>}
-                {customerGstin && <p className="text-[11px] text-slate-800">GSTIN: <strong className="font-mono">{customerGstin}</strong></p>}
-                <div className="pt-2 mt-2 border-t border-slate-300 grid grid-cols-2 text-[11px]">
-                  <div><span className="font-bold">Invoice No.:</span> <span className="font-mono font-bold text-navy">{invoiceNumber || 'INV-001'}</span></div>
-                  <div><span className="font-bold">Date:</span> {dateFormatted}</div>
-                  <div><span className="font-bold">Enq No.:</span> {formattedEnquiryNo}</div>
-                  <div><span className="font-bold">Delivery:</span> {deliveryTerms}</div>
-                </div>
-              </div>
-            </>
-          ) : (
-            /* QUOTATION MODE: Left: TO | Right: Meta Table strictly matching Image 3 */
-            <>
-              {/* Left Column: TO */}
-              <div className="col-span-6 p-3 print:p-2.5 border-r-2 border-slate-900 space-y-1">
-                <p className="font-black text-xs text-[#0F3D68] uppercase tracking-wider">To</p>
-                <p className="font-black text-sm text-slate-950 uppercase">{customerName}</p>
-                <p className="font-extrabold text-xs text-slate-800 uppercase">{customerAddress}</p>
-                {customerPhone && <p className="text-[11px] text-slate-600">Phone: {customerPhone}</p>}
-                {customerEmail && <p className="text-[11px] text-slate-600">Email: {customerEmail}</p>}
-                {customerGstin && <p className="text-[11px] text-slate-700">GSTIN: <span className="font-mono font-bold">{customerGstin}</span></p>}
-              </div>
+          {/* Column 2: To */}
+          <div className="col-span-4 p-3 print:p-2.5 border-r-2 border-slate-900 space-y-1">
+            <p className="font-black text-xs text-[#0F3D68] uppercase tracking-wider">To:</p>
+            <p className="font-extrabold text-sm text-slate-950 uppercase">{customerName}</p>
+            <p className="text-[11px] text-slate-700 leading-snug uppercase">{customerAddress}</p>
+            {customerPhone && <p className="text-[11px] text-slate-800">Phone: {customerPhone}</p>}
+            {!isInvoiceMode && customerEmail && (
+              <p className="text-[11px] text-slate-600 break-all">Email: {customerEmail}</p>
+            )}
+            {customerGstin && (
+              <p className="text-[11px] text-slate-800">
+                GSTIN: <strong className="font-mono">{customerGstin}</strong>
+              </p>
+            )}
+          </div>
 
-              {/* Right Column: Meta details strictly matching Image 3 */}
-              <div className="col-span-6 divide-y border-slate-900 text-[11px]">
-                <div className="grid grid-cols-2 divide-x border-slate-900">
-                  <div className="p-1.5"><span className="font-bold">Invoice No.:</span> <span>—</span></div>
-                  <div className="p-1.5"><span className="font-bold">Date:</span> <span>{dateFormatted}</span></div>
-                </div>
-
-                <div className="grid grid-cols-2 divide-x border-slate-900">
-                  <div className="p-1.5 font-bold text-[#7D0038]">
-                    <span>Enq No.: {formattedEnquiryNo}</span>
-                  </div>
-                  <div className="p-1.5"><span className="font-bold">Enq Dt:</span> <span>{enqDateFormatted}</span></div>
-                </div>
-
-                <div className="p-1.5"><span className="font-bold">Delivery:</span> <span className="uppercase">{deliveryTerms}</span></div>
-                <div className="p-1.5"><span className="font-bold">Payment Term:</span> <span className="uppercase">{paymentTerms}</span></div>
-                <div className="p-1.5"><span className="font-bold">Note:</span> <span>100% Genuine Certified Industrial Parts</span></div>
+          {/* Column 3: Right Side Meta Details */}
+          <div className="col-span-4 divide-y divide-slate-900 text-[11px] flex flex-col justify-between">
+            <div className="p-2 print:p-1.5 flex-1 flex items-center gap-1.5">
+              <span className="font-bold whitespace-nowrap">Invoice No.:</span>
+              <span className="font-mono font-bold text-navy break-all">
+                {isInvoiceMode ? (invoiceNumber || 'INV-001') : (invoiceNumber || '—')}
+              </span>
+            </div>
+            <div className="p-2 print:p-1.5 flex-1 flex items-center gap-1.5">
+              <span className="font-bold whitespace-nowrap">Date:</span>
+              <span className="font-semibold text-slate-900">{dateFormatted}</span>
+            </div>
+            <div className="p-2 print:p-1.5 flex-1 flex items-center gap-1.5">
+              <span className="font-bold whitespace-nowrap">Enq No.:</span>
+              <span className="font-bold text-[#7D0038]">{formattedEnquiryNo}</span>
+            </div>
+            <div className="p-2 print:p-1.5 flex-1 flex items-center gap-1.5">
+              <span className="font-bold whitespace-nowrap">Delivery:</span>
+              <span className="uppercase font-medium text-slate-900">{deliveryTerms}</span>
+            </div>
+            {!isInvoiceMode && (
+              <div className="p-2 print:p-1.5 flex-1 flex items-center gap-1.5">
+                <span className="font-bold whitespace-nowrap">Payment Term:</span>
+                <span className="uppercase font-medium text-slate-900">{paymentTerms}</span>
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Itemized Table matching Reference Image 3: SI No, Description, HSN, MRP, DISC%, RATE, QTY, AMOUNT */}
