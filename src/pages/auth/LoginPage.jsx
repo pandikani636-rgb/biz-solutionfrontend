@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Layers, Mail, Lock, LogIn, ShieldAlert, UserCheck } from 'lucide-react';
+import { Layers, Mail, Lock, LogIn, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { BackButton } from '../../components/common/BackButton';
@@ -13,6 +13,7 @@ export const LoginPage = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const from = location.state?.from?.pathname || '/';
@@ -30,9 +31,9 @@ export const LoginPage = () => {
       if (res.success) {
         showToast(`Welcome back, ${res.user.name}!`);
         if (res.user.role === 'admin') {
-          navigate('/admin');
+          navigate(from.startsWith('/admin') ? from : '/admin');
         } else {
-          navigate(from !== '/' ? from : '/customer/bookings');
+          navigate(from !== '/' && !from.startsWith('/admin') ? from : '/customer/bookings');
         }
       }
     } catch (err) {
@@ -40,12 +41,6 @@ export const LoginPage = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  // Quick Demo Fill
-  const fillCredentials = (userEmail, userPass) => {
-    setEmail(userEmail);
-    setPassword(userPass);
   };
 
   return (
@@ -70,29 +65,6 @@ export const LoginPage = () => {
           </p>
         </div>
 
-        {/* Quick Demo Credentials Pill */}
-        <div className="p-3 bg-lightBlue/60 rounded-2xl border border-blue-200/80 space-y-2 text-xs">
-          <p className="font-bold text-navy text-[11px] uppercase tracking-wider">
-            ⚡ Quick Test Drive:
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => fillCredentials('admin@bizzolution.com', 'Admin@123456')}
-              className="flex-1 py-1.5 px-2 bg-navy text-accent font-bold rounded-lg text-[11px] hover:bg-navy-dark transition-smooth flex items-center justify-center gap-1"
-            >
-              <ShieldAlert className="w-3.5 h-3.5" /> Demo Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => fillCredentials('customer@example.com', 'Customer@123456')}
-              className="flex-1 py-1.5 px-2 bg-white text-primary font-bold rounded-lg text-[11px] border border-blue-200 hover:bg-slate-50 transition-smooth flex items-center justify-center gap-1"
-            >
-              <UserCheck className="w-3.5 h-3.5" /> Demo Customer
-            </button>
-          </div>
-        </div>
-
         {/* Form */}
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-1">
@@ -103,6 +75,7 @@ export const LoginPage = () => {
               <input
                 type="email"
                 required
+                autoComplete="email"
                 placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -120,14 +93,23 @@ export const LoginPage = () => {
             </div>
             <div className="relative">
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
+                autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full pl-10 pr-10 py-2.5 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
