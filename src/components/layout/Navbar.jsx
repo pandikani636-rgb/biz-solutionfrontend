@@ -23,6 +23,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSite } from '../../context/SiteContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useCart } from '../../context/CartContext';
+import { getAssetUrl } from '../../services/api';
 
 export const Navbar = () => {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
@@ -173,10 +174,11 @@ export const Navbar = () => {
           >
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center shadow-sm group-hover:border-primary/40 group-hover:shadow-md transition-all shrink-0">
               <img
-                src={settings?.logo || '/bm-logo.png'}
+                src={getAssetUrl(settings?.logo || '/bm-logo.png') || '/bm-logo.png'}
                 alt={settings?.siteName || 'Balumuni and Associates Logo'}
                 className="w-full h-full object-contain"
                 onError={(e) => {
+                  e.target.onerror = null;
                   e.target.src = '/bm-logo.png';
                 }}
               />

@@ -1,6 +1,8 @@
 import React, { useRef } from 'react';
 import { Printer, Download, FileText, Send, CheckCircle2, ShieldCheck, Mail, Phone, Image as ImageIcon, Pencil } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { useSite } from '../../context/SiteContext';
+import { getAssetUrl } from '../../services/api';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import bmLogoAsset from '../../assets/bm-logo.png';
@@ -74,7 +76,7 @@ const numberToWords = (num) => {
  */
 const loadImageBase64 = (url) => {
   return new Promise((resolve) => {
-    if (typeof window === 'undefined') return resolve(null);
+    if (typeof window === 'undefined' || !url) return resolve(null);
     const img = new Image();
     img.crossOrigin = 'Anonymous';
     img.onload = () => {
@@ -164,6 +166,8 @@ export const BalumuniInvoice = ({
   isCustomerView = false,
 }) => {
   const invoicePrintRef = useRef(null);
+  const { settings } = useSite();
+  const navbarLogoSrc = getAssetUrl(settings?.logo || '/bm-logo.png') || '/bm-logo.png';
   const doc = data || invoice || enquiry || quotation;
   if (!doc) return null;
 
@@ -374,8 +378,11 @@ export const BalumuniInvoice = ({
     pdf.rect(margin, headerY, docWidth, headerH);
     pdf.line(infoColX, headerY, infoColX, headerY + headerH);
 
-    // Official BM Logo image matching website & soft copy (bundled asset prevents failed loads)
-    const bmLogoData = (await loadImageBase64(bmLogoAsset)) || (await loadImageBase64('/bm-logo.png'));
+    // Company logo matching the Navigation Bar logo (with bundled fallback)
+    const bmLogoData =
+      (await loadImageBase64(navbarLogoSrc)) ||
+      (await loadImageBase64(bmLogoAsset)) ||
+      (await loadImageBase64('/bm-logo.png'));
     if (bmLogoData && bmLogoData.width && bmLogoData.height) {
       const maxLogoW = logoColW - 14;
       const maxLogoH = headerH - 6;
@@ -941,12 +948,16 @@ export const BalumuniInvoice = ({
         
         {/* Top Header Grid */}
         <div className="grid grid-cols-12 border-2 border-slate-900">
-          {/* Official BM Logo Box matching Website & Soft Copy */}
+          {/* Company Logo Box matching Navigation Bar Logo */}
           <div className="col-span-4 p-3 print:p-2 flex flex-col justify-center items-center border-r-2 border-slate-900 bg-white">
             <img
-              src={bmLogoAsset}
-              alt="Balumuni and Associates Logo"
+              src={navbarLogoSrc}
+              alt={settings?.siteName || 'Balumuni and Associates Logo'}
               className="h-14 sm:h-16 print:h-14 w-auto object-contain mx-auto"
+              onError={(e) => {
+                e.target.onerror = null;
+                e.target.src = bmLogoAsset;
+              }}
             />
           </div>
 
