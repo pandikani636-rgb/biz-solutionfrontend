@@ -53,6 +53,8 @@ export const ServicesPage = () => {
   );
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'ALL');
   const [selectedSection, setSelectedSection] = useState('ALL');
+  const [activeCatalogs, setActiveCatalogs] = useState([]);
+  const [activeCatalogSections, setActiveCatalogSections] = useState([]);
 
   // Sync state if URL query params change
   useEffect(() => {
@@ -77,10 +79,56 @@ export const ServicesPage = () => {
     if (categoryParam) setSelectedCategory(categoryParam);
   }, [searchParams]);
 
-  // Dynamic sections available for currently selected brand or category
-  const currentSections = useMemo(() => {
-    return getSectionsForBrandOrCategory(selectedBrand, selectedCategory);
-  }, [selectedBrand, selectedCategory]);
+  // Only show brands that actually have an active public PDF uploaded in the Admin Panel
+  const adminAvailableMakes = useMemo(() => {
+    if (!activeCatalogs || activeCatalogs.length === 0) return [];
+    const seen = new Map();
+    activeCatalogs.forEach((cat) => {
+      const rawBrand = String(cat.brand || '').trim();
+      if (!rawBrand) return;
+      const key = rawBrand.toLowerCase();
+      const matchedMake = FOURTEEN_OFFICIAL_MAKES.find(
+        (m) => m.code !== 'ALL' && (m.code.toLowerCase() === key || m.name.toLowerCase() === key)
+      );
+      const entry = {
+        code: matchedMake ? matchedMake.code : rawBrand,
+        name: matchedMake ? matchedMake.name : rawBrand,
+        discountPct: cat.discountPercentage ?? matchedMake?.discountPct ?? 48,
+        categoryId: matchedMake?.categoryId || 'ALL',
+        totalProducts: cat.totalProducts || 0,
+      };
+      const prev = seen.get(entry.code.toLowerCase());
+      if (!prev || entry.totalProducts > prev.totalProducts) {
+        seen.set(entry.code.toLowerCase(), entry);
+      }
+    });
+    const list = Array.from(seen.values());
+    if (list.length === 0) return [];
+    return [{ code: 'ALL', name: `All Brands (${list.length})`, discountPct: 48 }, ...list];
+  }, [activeCatalogs]);
+
+  // Only show Category Shortcuts that have at least one active Admin PDF
+  const adminAvailableCategories = useMemo(() => {
+    if (!activeCatalogs || activeCatalogs.length === 0) return [];
+    const activeBrandNames = new Set(
+      activeCatalogs.map((c) => String(c.brand || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const activeCatNames = activeCatalogs
+      .map((c) => String(c.categoryName || '').trim().toLowerCase())
+      .filter(Boolean);
+
+    return INDUSTRIAL_CATEGORIES.filter((cat) => {
+      if (cat.id === 'ALL') return true;
+      const hasBrand = (cat.brands || []).some((b) => activeBrandNames.has(b.toLowerCase()));
+      const hasCatName = activeCatNames.some(
+        (cn) => cn.includes(cat.id.toLowerCase()) || cat.name.toLowerCase().includes(cn)
+      );
+      return hasBrand || hasCatName;
+    });
+  }, [activeCatalogs]);
+
+  // Dynamic sections strictly from the currently active Admin PDF(s)
+  const currentSections = activeCatalogSections;
 
   // When user searches for a specific brand in search bar
   const handleSearchSubmit = (e) => {
@@ -88,8 +136,15 @@ export const ServicesPage = () => {
     const q = (search || '').trim().toLowerCase();
     if (!q) return;
 
-    // Check if search matches any brand
-    const matchedMake = resolveBrandFromQuery(q);
+    // Check if search matches an active admin-published brand
+    const matchedMake = adminAvailableMakes.find(
+      (m) =>
+        m.code !== 'ALL' &&
+        (m.code.toLowerCase() === q ||
+          m.name.toLowerCase() === q ||
+          m.code.toLowerCase().includes(q) ||
+          m.name.toLowerCase().includes(q))
+    );
 
     if (matchedMake) {
       setSelectedBrand(matchedMake.code);
@@ -112,8 +167,11 @@ export const ServicesPage = () => {
       setSelectedBrand('ALL');
     } else {
       const catObj = INDUSTRIAL_CATEGORIES.find((c) => c.id === catId);
-      if (catObj && catObj.defaultBrand) {
-        setSelectedBrand(catObj.defaultBrand);
+      const matchingBrand = catObj?.brands?.find((b) =>
+        adminAvailableMakes.some((m) => m.code.toLowerCase() === b.toLowerCase())
+      );
+      if (matchingBrand) {
+        setSelectedBrand(matchingBrand);
       }
     }
   };
@@ -140,6 +198,8 @@ export const ServicesPage = () => {
         onBrandSelect={(b) => handleBrandSelect(b)}
         onSearchChange={(s) => setSearch(s)}
         onSectionChange={(sec) => setSelectedSection(sec)}
+        onCatalogsLoaded={setActiveCatalogs}
+        onSectionsLoaded={setActiveCatalogSections}
       />
 
       {/* 2. HERO BANNER: Royal Blue Gradient with Search inside */}
@@ -219,79 +279,87 @@ export const ServicesPage = () => {
           )}
         </div>
 
-        {/* 14 Official Makes Brand Pills - ALL 14 ALWAYS DIRECTLY VISIBLE ON TOP! */}
+        {/* Only Brands Published in Admin Panel */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {FOURTEEN_OFFICIAL_MAKES.map((make) => {
-            const isSelected = selectedBrand.toLowerCase() === make.code.toLowerCase();
-            const isAll = make.code === 'ALL';
+          {adminAvailableMakes.length === 0 ? (
+            <span className="text-xs text-blue-200 font-semibold">
+              No active PDF catalogs published in Admin Panel yet.
+            </span>
+          ) : (
+            adminAvailableMakes.map((make) => {
+              const isSelected = selectedBrand.toLowerCase() === make.code.toLowerCase();
+              const isAll = make.code === 'ALL';
 
-            if (isAll) {
+              if (isAll) {
+                return (
+                  <button
+                    key="ALL"
+                    type="button"
+                    onClick={() => handleBrandSelect('ALL')}
+                    className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-amber-400 text-slate-950 shadow-md ring-2 ring-amber-300'
+                        : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
+                    }`}
+                  >
+                    {make.name}
+                  </button>
+                );
+              }
+
               return (
                 <button
-                  key="ALL"
+                  key={make.code}
                   type="button"
-                  onClick={() => handleBrandSelect('ALL')}
-                  className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  onClick={() => handleBrandSelect(make.code)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-400 text-slate-950 shadow-md ring-2 ring-amber-300'
+                      ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300 scale-105'
                       : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
                   }`}
                 >
-                  All Brands (14 Makes)
+                  <span>{make.name}</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
+                      isSelected
+                        ? 'bg-slate-950 text-amber-400'
+                        : 'bg-amber-400/20 text-amber-300'
+                    }`}
+                  >
+                    {make.discountPct}% OFF
+                  </span>
                 </button>
               );
-            }
+            })
+          )}
+        </div>
 
-            return (
-              <button
-                key={make.code}
-                type="button"
-                onClick={() => handleBrandSelect(make.code)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-                  isSelected
-                    ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300 scale-105'
-                    : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
-                }`}
-              >
-                <span>{make.name}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
-                    isSelected
-                      ? 'bg-slate-950 text-amber-400'
-                      : 'bg-amber-400/20 text-amber-300'
+        {/* Category Shortcuts Row - Only categories present in Admin-uploaded PDFs */}
+        {adminAvailableCategories.length > 0 && (
+          <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[11px] font-bold text-blue-200 uppercase tracking-wider flex items-center gap-1.5 mr-1">
+              <Layers className="w-3.5 h-3.5 text-amber-400" />
+              <span>Category Shortcuts:</span>
+            </span>
+            {adminAvailableCategories.map((cat) => {
+              const isCatActive = selectedCategory.toLowerCase() === cat.id.toLowerCase();
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleCategorySelect(cat.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                    isCatActive
+                      ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
+                      : 'bg-white/5 hover:bg-white/15 text-slate-300 border border-white/10'
                   }`}
                 >
-                  {make.discountPct}% OFF
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Category Shortcuts Row - quick jumps without hiding any brands */}
-        <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[11px] font-bold text-blue-200 uppercase tracking-wider flex items-center gap-1.5 mr-1">
-            <Layers className="w-3.5 h-3.5 text-amber-400" />
-            <span>Category Shortcuts:</span>
-          </span>
-          {INDUSTRIAL_CATEGORIES.map((cat) => {
-            const isCatActive = selectedCategory.toLowerCase() === cat.id.toLowerCase();
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => handleCategorySelect(cat.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                  isCatActive
-                    ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
-                    : 'bg-white/5 hover:bg-white/15 text-slate-300 border border-white/10'
-                }`}
-              >
-                {cat.name}
-              </button>
-            );
-          })}
-        </div>
+                  {cat.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Dynamic Sections Bar - Rendered directly underneath Category Shortcuts (User Requirement) */}
         {currentSections && currentSections.length > 0 && (

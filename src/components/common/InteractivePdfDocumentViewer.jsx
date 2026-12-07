@@ -303,6 +303,29 @@ export const InteractivePdfDocumentViewer = ({
 
   const effectivePdfAsset = pdfUrl ? getAssetUrl(pdfUrl) : '/sample-catalog.pdf';
 
+  // Pre-build O(1) lookup map for availableProducts so multi-thousand-item PDFs match instantaneously
+  const productLookupMap = useMemo(() => {
+    const map = new Map();
+    const stripPrefix = (val) =>
+      String(val || '')
+        .toLowerCase()
+        .replace(
+          /^(diamond|jk\s*fenner|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|cg|bharat\s+bijlee|bb|shanthi\s+gears|shanthi|vignesh\s+gears|vignesh|ntn)\s+/i,
+          ''
+        )
+        .trim();
+
+    (availableProducts || []).forEach((prod) => {
+      const full = String(prod.partNumber || '').toLowerCase().trim();
+      const stripped = stripPrefix(full);
+      const compact = stripped.replace(/\s+/g, '');
+      if (full) map.set(full, prod);
+      if (stripped) map.set(stripped, prod);
+      if (compact) map.set(compact, prod);
+    });
+    return map;
+  }, [availableProducts]);
+
   return (
     <div className="flex flex-col flex-1 overflow-hidden bg-slate-900 text-white">
       {/* 1. Sleek PDF Toolbar: Search, In-doc Matches, Zoom Controls & Fullscreen */}
@@ -404,23 +427,18 @@ export const InteractivePdfDocumentViewer = ({
             </button>
           </div>
 
-          <a
-            href={effectivePdfAsset}
-            target="_blank"
-            rel="noreferrer"
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors border border-slate-700 flex items-center gap-1.5 text-xs font-bold"
-            title="Open in Full Screen (New Tab)"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Full View</span>
-          </a>
+          <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800/80 text-amber-300 border border-slate-700 text-[11px] font-bold">
+            <MousePointerClick className="w-3.5 h-3.5" />
+            <span>Click any product to select</span>
+          </span>
         </div>
       </div>
 
-      {/* 2. FULL SCROLLABLE PDF DOCUMENT CONTAINER */}
+      {/* 2. FULL SCROLLABLE PDF DOCUMENT CONTAINER (Download & right-click save disabled) */}
       <div
         ref={containerRef}
-        className="relative flex-1 overflow-y-auto max-h-[820px] p-4 sm:p-6 bg-slate-950/80 flex flex-col items-center gap-6 scroll-smooth select-text"
+        onContextMenu={(e) => e.preventDefault()}
+        className="relative flex-1 overflow-y-auto max-h-[820px] p-4 sm:p-6 bg-slate-950/80 flex flex-col items-center gap-6 scroll-smooth select-none"
         style={{ scrollbarWidth: 'thin', scrollbarColor: '#475569 #0f172a' }}
       >
         {loading ? (
@@ -437,18 +455,10 @@ export const InteractivePdfDocumentViewer = ({
               <p className="text-xs text-slate-400 mt-1">{error}</p>
             </div>
             <div className="flex flex-col gap-2">
-              <a
-                href={effectivePdfAsset}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow hover:bg-amber-300 transition-colors"
-              >
-                Open in Browser PDF Viewer
-              </a>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-slate-800 text-white font-bold text-xs rounded-xl hover:bg-slate-700"
+                className="px-4 py-2 bg-slate-800 text-white font-bold text-xs rounded-xl hover:bg-slate-700 cursor-pointer"
               >
                 Retry
               </button>
@@ -467,6 +477,7 @@ export const InteractivePdfDocumentViewer = ({
               currentMatchIdx={currentMatchIdx}
               pageTextDataRef={pageTextDataRef}
               availableProducts={availableProducts}
+              productLookupMap={productLookupMap}
               selectedProduct={selectedProduct}
               onSelectProduct={onSelectProduct}
               brandName={brandName}
@@ -512,6 +523,7 @@ const PdfPageRenderer = ({
   currentMatchIdx,
   pageTextDataRef,
   availableProducts = [],
+  productLookupMap,
   selectedProduct = null,
   onSelectProduct,
   brandName = '',
@@ -669,9 +681,26 @@ const PdfPageRenderer = ({
     });
 
     const isStopword = (s) =>
-      /^(page|total|mrp|price|list|sl|no|rate|rs|inr|sr|date|qty|hsn|code|desc|description|dimensions?|standard|series|model|inch|size|w\.e\.f|applicable|gst|taxes|terms|conditions|balumuni|industrial|power|transmission|classical|wrapped)$/i.test(
+      /^(page|total|mrp|price|list|sl|no|rate|rs|inr|sr|date|qty|hsn|code|desc|description|dimensions?|standard|series|model|inch|size|w\.e\.f|applicable|gst|taxes|terms|conditions|balumuni|industrial|power|transmission|classical|wrapped|taxation|dispatch|verification|standards|brand|effective|official)$/i.test(
         s.trim()
       );
+
+    const lookupProduct = (raw) => {
+      if (!productLookupMap || !raw) return null;
+      const clean = String(raw)
+        .toLowerCase()
+        .replace(
+          /^(diamond|jk\s*fenner|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|cg|bharat\s+bijlee|bb|shanthi\s+gears|shanthi|vignesh\s+gears|vignesh|ntn)\s+/i,
+          ''
+        )
+        .trim();
+      return (
+        productLookupMap.get(String(raw).toLowerCase().trim()) ||
+        productLookupMap.get(clean) ||
+        productLookupMap.get(clean.replace(/\s+/g, '')) ||
+        null
+      );
+    };
 
     lineMap.forEach((lineItems) => {
       lineItems.sort((a, b) => a.transform[4] - b.transform[4]);
@@ -681,47 +710,43 @@ const PdfPageRenderer = ({
         const str = it.str.trim();
         if (isStopword(str) || str.length < 2) continue;
 
-        // Pattern 1: Belts with or without space (A18, B65, A 18, SPA 1250, SPZ600, AX18, SPAX640, 3V200, 8V1000, PL 1270, etc.)
+        const nextItem = lineItems[i + 1];
+        const combinedStr = nextItem ? `${str} ${nextItem.str.trim()}` : '';
+
+        // 1) Try O(1) lookup against extracted DB products (single token or 2-token combined)
+        const matchedInAvail = lookupProduct(combinedStr) || lookupProduct(str);
+
+        // 2) Pattern 1: Belts with or without space (A18, B65, A 18, SPA 1250, SPZ600, AX18, SPAX640, 3V200, 8V1000, PL 1270, etc.)
         const isBeltCode =
           /^([A-E]X?|SP[ABCZ]X?|[358]VX?|AA|BB|CC|P[JKLM]|1[1357]A|20A|[MT]X)\s*\d+(?:\.\d+)?$/i.test(str) ||
           /^([A-E]|SP[A-Z]|[1-9][0-9]*[A-Z]?|[358]V|[A-Z]{1,3})\s*(\d+[A-Z0-9\/\.\-]*)$/i.test(str);
 
-        // Pattern 2: Bearings & Roller Chains (6204, 6405, 08B-1, etc.)
+        // 3) Pattern 2: Bearings, Roller Chains & Gear/Motor codes (D04B01, 16001JRX, 6205-2RSH, 22212-E1-K, 30203, 08B-1, etc.)
         const isBearingOrChainCode =
-          /^[0-9]{4,5}[A-Z0-9\-\.\/]*$/i.test(str) ||
+          /^D[0-9A-Z]{4,8}$/i.test(str) ||
+          /^[0-9]{4,5}[A-Z0-9\-\.\/\+]*$/i.test(str) ||
           /^[0-9]{2}[A-Z]\-[0-9]+$/i.test(str) ||
-          /^(NU|NJ|NUP|UC|UCP|UCF|UK|6[0-9]{3}|7[0-9]{3}|3[0-9]{4}|2[0-9]{4})\s*[A-Z0-9\-\.\/]*$/i.test(str);
+          /^(NU|NJ|NUP|UC|UCP|UCF|UK|LM|HM|JL|JM|SET|FY|SY|6[0-9]{3}|7[0-9]{3}|3[0-9]{4}|2[0-9]{4}|1[0-9]{4})\s*[A-Z0-9\-\.\/\+]*$/i.test(str) ||
+          /^[0-9]{3,4}[A-Z]{1,4}[0-9A-Z\/\-\.]*$/i.test(str);
 
-        const matchedInAvail = (availableProducts || []).find((p) => {
-          const pClean = p.partNumber
-            .toLowerCase()
-            .replace(
-              /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
-              ''
-            )
-            .trim();
-          const sClean = str
-            .toLowerCase()
-            .replace(
-              /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
-              ''
-            )
-            .trim();
-          return pClean === sClean || (pClean.length >= 3 && sClean === pClean);
-        });
-
-        if (isBeltCode || isBearingOrChainCode || matchedInAvail) {
-          // Search forward on the same line for adjacent numeric price (use last price if length + MRP)
+        if (matchedInAvail || isBeltCode || isBearingOrChainCode) {
+          // Search forward on the same line for adjacent numeric price (comma-aware, bounded column distance)
           let priceItem = null;
           let lastIdx = i;
+          const isFennerOrBelt = /fenner|pix/i.test(brandName || '') || isBeltCode;
           for (let j = i + 1; j < Math.min(i + 5, lineItems.length); j++) {
             const candidate = lineItems[j];
             const cStr = candidate.str.trim();
             const dist = candidate.transform[4] - it.transform[4];
-            if (dist > 220) break;
-            if (/^\d{2,6}(\.\d{2})?$/.test(cStr)) {
-              priceItem = candidate;
-              lastIdx = j;
+            if (dist > 180) break;
+            if (/^\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?$|^\d{2,6}(?:\.\d{1,2})?$/.test(cStr)) {
+              const numericVal = parseFloat(cStr.replace(/,/g, ''));
+              if (numericVal >= 10) {
+                priceItem = candidate;
+                lastIdx = j;
+                // For Diamond / Bearings / 3-column layouts, first valid MRP after part/dims is the unit MRP
+                if (!isFennerOrBelt) break;
+              }
             }
           }
           if (lastIdx > i) i = lastIdx;
@@ -749,9 +774,14 @@ const PdfPageRenderer = ({
               ? Number(matchedInAvail.mrp)
               : priceItem
               ? parseFloat(priceItem.str.trim().replace(/,/g, ''))
-              : 250;
+              : 0;
 
-            const discPct = Number(matchedInAvail?.discountPercentage) || discountPercentage || 48;
+            if (mrp <= 0 && !matchedInAvail) continue;
+
+            const discPct =
+              matchedInAvail?.discountPercentage !== undefined && matchedInAvail?.discountPercentage !== null
+                ? Number(matchedInAvail.discountPercentage)
+                : Number(discountPercentage) || 48;
             const wholesalePrice = matchedInAvail?.wholesalePrice || Math.round(mrp * (1 - discPct / 100));
 
             const key = `${Math.round(minX / 10)}_${Math.round(minY / 6)}_${partNumber}`;
@@ -769,13 +799,13 @@ const PdfPageRenderer = ({
                       partNumber,
                       name: `${effectiveBrand} ${rawCode} Industrial Component`,
                       brand: effectiveBrand,
-                      categoryName: matchedInAvail?.categoryName || 'Power Transmission Belts',
-                      dimensions: `Genuine Manufacturer Price List Item`,
+                      categoryName: 'Official PDF Catalog Item',
+                      dimensions: `Official ${effectiveBrand} Price Schedule`,
                       mrp,
                       discountPercentage: discPct,
                       wholesalePrice,
                       image:
-                        matchedInAvail?.image ||
+                        availableProducts[0]?.image ||
                         'https://cobrel.co.za/wp-content/uploads/2019/10/Classical-V-Belts-copy3.png',
                       specifications: `Item Code: ${rawCode} • Official Price List Entry • Wholesale: ₹${wholesalePrice}`,
                     },
@@ -792,43 +822,52 @@ const PdfPageRenderer = ({
       }
     });
 
-    (availableProducts || []).forEach((prod) => {
-      const pClean = prod.partNumber.toLowerCase().trim();
-      const pShort = pClean
-        .replace(
-          /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
-          ''
-        )
-        .trim();
+    // Fallback pass: ensure curated/multi-line products (e.g., 1-page motor/gear PDFs) also get hotspots
+    if ((availableProducts || []).length <= 50) {
+      (availableProducts || []).forEach((prod) => {
+        const pClean = prod.partNumber.toLowerCase().trim();
+        const pShort = pClean
+          .replace(
+            /^(diamond|jk\s*fenner|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|cg|bharat\s+bijlee|bb|shanthi\s+gears|shanthi|vignesh\s+gears|vignesh|ntn)\s+/i,
+            ''
+          )
+          .trim();
+        const firstToken = pClean.split(/\s+/).slice(0, 2).join(' ');
 
-      const itemMatches = (textData.items || []).filter((it) => {
-        const s = (it.str || '').toLowerCase().trim();
-        if (!s || s.length < 2) return false;
-        return s === pClean || s === pShort || (pShort.length >= 4 && s.includes(pShort));
-      });
+        const itemMatches = (textData.items || []).filter((it) => {
+          const s = (it.str || '').toLowerCase().trim();
+          if (!s || s.length < 2) return false;
+          return (
+            s === pClean ||
+            s === pShort ||
+            (firstToken.length >= 4 && s === firstToken) ||
+            (pShort.length >= 4 && s.includes(pShort))
+          );
+        });
 
-      itemMatches.forEach((it) => {
-        const r = getItemRect(viewport, it, scale);
-        if (r) {
-          const key = `${Math.round(r.x / 10)}_${Math.round(r.y / 6)}_${prod.partNumber}`;
-          if (!seenKeys.has(key)) {
-            seenKeys.add(key);
-            hotspots.push({
-              product: prod,
-              rect: {
-                x: Math.max(0, r.x - 3),
-                y: Math.max(0, r.y - 2),
-                width: Math.max(r.width + 12, 55),
-                height: Math.max(r.height + 4, 16),
-              },
-            });
+        itemMatches.forEach((it) => {
+          const r = getItemRect(viewport, it, scale);
+          if (r) {
+            const key = `${Math.round(r.x / 10)}_${Math.round(r.y / 6)}_${prod.partNumber}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              hotspots.push({
+                product: prod,
+                rect: {
+                  x: Math.max(0, r.x - 3),
+                  y: Math.max(0, r.y - 2),
+                  width: Math.max(r.width + 18, 80),
+                  height: Math.max(r.height + 6, 18),
+                },
+              });
+            }
           }
-        }
+        });
       });
-    });
+    }
 
     setProductHotspots(hotspots);
-  }, [rendered, viewportObj, pageNum, scale, searchTerm, matches, availableProducts, brandName, discountPercentage]);
+  }, [rendered, viewportObj, pageNum, scale, searchTerm, matches, availableProducts, productLookupMap, brandName, discountPercentage]);
 
   // Click on page container to select nearest product cell
   const handlePageClick = (e) => {

@@ -86,6 +86,8 @@ export const PdfCatalogViewer = ({
   onBrandSelect,
   onSearchChange,
   onSectionChange,
+  onCatalogsLoaded,
+  onSectionsLoaded,
 }) => {
   const { isTamil, t } = useLanguage();
   const { categories, settings } = useSite();
@@ -202,6 +204,7 @@ export const PdfCatalogViewer = ({
 
       const publicCatalogs = Array.isArray(catalog.catalogs) ? catalog.catalogs : [];
       setAvailableCatalogs(publicCatalogs);
+      if (onCatalogsLoaded) onCatalogsLoaded(publicCatalogs);
       setCatalogData(catalog);
       setCatalogError('');
     } catch (err) {
@@ -330,11 +333,53 @@ export const PdfCatalogViewer = ({
       fileName: finalFileName,
       isBrandSpecific: Boolean(brandQuery || categoryQuery),
       catalogId: catalog?._id || null,
+      discountPercentage: catalog?.discountPercentage ?? currentBrandRule?.discountPct ?? 48,
     };
-  }, [catalogData, availableCatalogs, selectedCatalogId, activeBrand, activeCategory]);
+  }, [catalogData, availableCatalogs, selectedCatalogId, activeBrand, activeCategory, currentBrandRule]);
+
+  // Only expose brands that have an active, public PDF uploaded in the Admin Panel
+  const adminAvailableBrands = useMemo(() => {
+    if (!availableCatalogs || availableCatalogs.length === 0) return [];
+    const seen = new Map();
+
+    availableCatalogs.forEach((cat) => {
+      const rawBrand = String(cat.brand || '').trim();
+      if (!rawBrand) return;
+      const key = rawBrand.toLowerCase();
+      const matchedMake = FOURTEEN_OFFICIAL_MAKES.find(
+        (m) =>
+          m.code !== 'ALL' &&
+          (m.code.toLowerCase() === key || m.name.toLowerCase() === key)
+      );
+      const entry = {
+        code: matchedMake ? matchedMake.code : rawBrand,
+        name: matchedMake ? matchedMake.name : rawBrand,
+        discountPct: cat.discountPercentage ?? matchedMake?.discountPct ?? 48,
+        totalProducts: cat.totalProducts || 0,
+      };
+      const existing = seen.get(entry.code.toLowerCase());
+      if (!existing || entry.totalProducts > existing.totalProducts) {
+        seen.set(entry.code.toLowerCase(), entry);
+      }
+    });
+
+    const list = Array.from(seen.values());
+    if (list.length === 0) return [];
+    return [
+      {
+        code: 'ALL',
+        name: `All Brands (${list.length})`,
+        discountPct: 48,
+      },
+      ...list,
+    ];
+  }, [availableCatalogs]);
 
   // Extract products strictly from admin-uploaded PDF catalogs (no hardcoded fallback products)
   const availableProducts = useMemo(() => {
+    if (catalogsLoaded && activeBrand !== 'ALL' && !activePdfInfo.catalogId) {
+      return [];
+    }
     const sourceCategories = catalogData?.categories || [];
     const brandByCatalogId = new Map(
       (catalogData?.catalogs || []).map((catalog) => [String(catalog._id), catalog.brand || ''])
@@ -593,6 +638,10 @@ export const PdfCatalogViewer = ({
 
     return [];
   }, [catalogData]);
+
+  useEffect(() => {
+    if (onSectionsLoaded) onSectionsLoaded(currentSections);
+  }, [currentSections, onSectionsLoaded]);
 
   const handleCatalogButtonClick = (brandCode, catalogId = null) => {
     const inferredMake = inferMakeFromText(brandCode);
@@ -902,41 +951,47 @@ export const PdfCatalogViewer = ({
           </p>
         )}
 
-        {/* Brand Selection Grid — Uniform Symmetrical Columns */}
+        {/* Brand Selection Grid — Only Brands Uploaded & Active in Admin Panel */}
         <div className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-black uppercase tracking-wider text-blue-200">
-              Official Brands &amp; Wholesale Discounts:
+              Official Brands &amp; Wholesale Discounts (Admin Published):
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            {FOURTEEN_OFFICIAL_MAKES.map((make) => {
-              const isSelected = activeBrand.toLowerCase() === make.code.toLowerCase();
-              return (
-                <button
-                  key={make.code}
-                  type="button"
-                  onClick={() => handleCatalogButtonClick(make.code)}
-                  className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center justify-between gap-1.5 cursor-pointer text-left ${
-                    isSelected
-                      ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300'
-                      : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
-                  }`}
-                >
-                  <span className="truncate">{make.name}</span>
-                  {make.discountPct && (
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded font-black shrink-0 whitespace-nowrap ${
-                        isSelected ? 'bg-slate-950 text-amber-400' : 'bg-amber-400/20 text-amber-300'
-                      }`}
-                    >
-                      {make.discountPct}% OFF
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          {adminAvailableBrands.length === 0 && catalogsLoaded ? (
+            <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-xs font-semibold text-blue-100">
+              No PDF catalogs have been added in Admin Panel yet. Only active PDFs uploaded in Admin Panel will appear here.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              {adminAvailableBrands.map((make) => {
+                const isSelected = activeBrand.toLowerCase() === make.code.toLowerCase();
+                return (
+                  <button
+                    key={make.code}
+                    type="button"
+                    onClick={() => handleCatalogButtonClick(make.code)}
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center justify-between gap-1.5 cursor-pointer text-left ${
+                      isSelected
+                        ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300'
+                        : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
+                    }`}
+                  >
+                    <span className="truncate">{make.name}</span>
+                    {make.code !== 'ALL' && make.discountPct !== undefined && (
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded font-black shrink-0 whitespace-nowrap ${
+                          isSelected ? 'bg-slate-950 text-amber-400' : 'bg-amber-400/20 text-amber-300'
+                        }`}
+                      >
+                        {make.discountPct}% OFF
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Dynamic Sections Bar inside the Catalog Box — Shows sections of the clicked PDF / Brand */}
@@ -980,9 +1035,9 @@ export const PdfCatalogViewer = ({
         
         {/* ========================================================
             LEFT COLUMN (5 cols on lg, approx 42% width):
-            Selected Product Card + Add to Cart + Category Products
+            Sticky Selected Product Card + Add to Cart + Category Products
             ======================================================== */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pr-0.5 scrollbar-thin">
           
           {/* 1. ACTIVE SELECTED PRODUCT CARD (User Requirement) */}
           {/* "Select Panaa Product pdf ku lefy side show Akanum Add to Cart Option Oda" */}
@@ -1132,6 +1187,18 @@ export const PdfCatalogViewer = ({
                 </div>
 
                 {/* Primary ADD TO CART & Instant Official RFQ Buttons side by side */}
+                {selectedProduct && (() => {
+                  const inCartItem = cartItems.find((it) => it.partNumber === selectedProduct.partNumber);
+                  return inCartItem ? (
+                    <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+                      <span className="flex items-center gap-1.5">
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Already in Cart: {inCartItem.quantity} unit{inCartItem.quantity > 1 ? 's' : ''}</span>
+                      </span>
+                      <span className="font-mono">{formatCurrency(inCartItem.amount)}</span>
+                    </div>
+                  ) : null;
+                })()}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
@@ -1450,7 +1517,7 @@ export const PdfCatalogViewer = ({
                 </div>
               </div>
 
-              {/* View Switcher Toggle & Actions */}
+              {/* View Switcher Toggle (User PDF Download Disabled) */}
               <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
                 <div className="flex items-center bg-white/10 rounded-xl border border-white/20 p-1">
                   <button
@@ -1478,31 +1545,6 @@ export const PdfCatalogViewer = ({
                     <span>Original PDF</span>
                   </button>
                 </div>
-
-                {activePdfInfo.url && (
-                  <>
-                    <a
-                      href={activePdfInfo.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      download={activePdfInfo.fileName}
-                      className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors"
-                      title="Download Catalog PDF"
-                    >
-                      <Download className="w-4 h-4" />
-                    </a>
-
-                    <a
-                      href={activePdfInfo.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black transition-colors shadow-md"
-                      title="Open PDF in Full Screen"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </a>
-                  </>
-                )}
               </div>
             </div>
 
@@ -1816,7 +1858,7 @@ export const PdfCatalogViewer = ({
                   availableProducts={availableProducts}
                   selectedProduct={selectedProduct}
                   onSelectProduct={handleSelectProduct}
-                  discountPercentage={currentBrandRule?.discountPct || 48}
+                  discountPercentage={activePdfInfo.discountPercentage ?? currentBrandRule?.discountPct ?? 48}
                 />
               ) : (
                 <div className="flex-1 flex items-center justify-center p-8 text-sm font-semibold text-slate-500">
