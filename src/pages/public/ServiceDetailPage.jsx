@@ -41,6 +41,7 @@ import { Button } from '../../components/common/Button';
 import { Spinner } from '../../components/common/Spinner';
 import { Modal } from '../../components/common/Modal';
 import { PaymentModal } from '../../components/common/PaymentModal';
+import { InteractivePdfDocumentViewer } from '../../components/common/InteractivePdfDocumentViewer';
 import { formatCurrency } from '../../utils/formatters';
 import { showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts';
 import { getProductImageUrl } from '../../utils/productImages';
@@ -179,7 +180,7 @@ export const ServiceDetailPage = () => {
       inStock: prod.inStock !== false,
       isActive: true,
       isFromPdfCatalog: true,
-      pdfUrl: pdfCatalog?.fileUrl || service?.pdfUrl || '/sample-catalog.pdf',
+      pdfUrl: pdfCatalog?.fileUrl || service?.pdfUrl || '',
       packages: [
         {
           _id: 'standard-wholesale-pack',
@@ -315,7 +316,7 @@ export const ServiceDetailPage = () => {
           let found = null;
           let foundCat = null;
           let foundSub = null;
-          let pdfUrl = '/sample-catalog.pdf';
+          let pdfUrl = '';
 
           // 1. Try server PDF catalog response
           try {
@@ -1388,7 +1389,7 @@ export const ServiceDetailPage = () => {
           ? getAssetUrl(service.pdfUrl)
           : pdfCatalog?.fileUrl
           ? getAssetUrl(pdfCatalog.fileUrl)
-          : '/sample-catalog.pdf';
+          : '';
 
         const currentCat =
           selectedPdfCatIndex === -1
@@ -1504,27 +1505,6 @@ export const ServiceDetailPage = () => {
                   </button>
                 </div>
 
-                {/* External Actions */}
-                <a
-                  href={activePdfUrl}
-                  download={pdfCatalog?.fileName || 'Industrial-Catalog.pdf'}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-all border border-slate-200"
-                  title="Download PDF"
-                >
-                  <Download className="w-3.5 h-3.5 text-primary" />
-                  <span className="hidden sm:inline">Download</span>
-                </a>
-
-                <a
-                  href={activePdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-navy text-accent hover:bg-navy-dark text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-xs"
-                  title="Open Fullscreen PDF"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Fullscreen</span>
-                </a>
               </div>
             </div>
 
@@ -1723,11 +1703,18 @@ export const ServiceDetailPage = () => {
                       <span className="text-[11px] text-slate-400">Scroll inside to browse pages</span>
                     </div>
 
-                    <div className="w-full h-[580px] rounded-2xl border border-slate-300 bg-slate-100 overflow-hidden shadow-inner relative">
-                      <iframe
-                        src={`${activePdfUrl}#toolbar=1&navpanes=0&scrollbar=1`}
-                        title="Direct In-Page PDF Catalog Viewer"
-                        className="w-full h-full rounded-2xl border-0"
+                    <div className="w-full h-[580px] rounded-2xl border border-slate-300 bg-slate-100 overflow-auto shadow-inner relative">
+                      <InteractivePdfDocumentViewer
+                        pdfUrl={activePdfUrl}
+                        title={pdfCatalog?.title || service?.name || 'Official Catalog PDF'}
+                        fileName={pdfCatalog?.fileName || 'Catalog.pdf'}
+                        searchTerm={pdfSearchQuery}
+                        availableProducts={filteredProducts}
+                        selectedProduct={selectedPdfItem}
+                        onSelectProduct={(prod) => {
+                          setSelectedPdfItem(prod);
+                          setIsPdfProductModalOpen(true);
+                        }}
                       />
                     </div>
                   </div>
@@ -1802,11 +1789,18 @@ export const ServiceDetailPage = () => {
                     </span>
                   </div>
 
-                  <div className="w-full h-[650px] rounded-2xl border border-slate-300 bg-slate-100 overflow-hidden shadow-inner relative">
-                    <iframe
-                      src={`${activePdfUrl}#toolbar=1&navpanes=0&scrollbar=1`}
-                      title="Direct In-Page PDF Catalog Viewer"
-                      className="w-full h-full rounded-2xl border-0"
+                  <div className="w-full h-[650px] rounded-2xl border border-slate-300 bg-slate-100 overflow-auto shadow-inner relative">
+                    <InteractivePdfDocumentViewer
+                      pdfUrl={activePdfUrl}
+                      title={pdfCatalog?.title || service?.name || 'Official Catalog PDF'}
+                      fileName={pdfCatalog?.fileName || 'Catalog.pdf'}
+                      searchTerm={pdfSearchQuery}
+                      availableProducts={filteredProducts}
+                      selectedProduct={selectedPdfItem}
+                      onSelectProduct={(prod) => {
+                        setSelectedPdfItem(prod);
+                        setIsPdfProductModalOpen(true);
+                      }}
                     />
                   </div>
                 </div>

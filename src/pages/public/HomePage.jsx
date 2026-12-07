@@ -542,7 +542,7 @@ export const HomePage = () => {
       subtitle: 'German-engineered FAG spherical roller bearings with symmetrical barrel rollers and brass cages. Built to accommodate heavy shaft deflection and continuous high-temperature manufacturing.',
       ctaText: 'Explore FAG Lineup',
       ctaLink: '/services?search=FAG',
-      secondaryCtaText: 'Download Catalog',
+      secondaryCtaText: 'View Catalog',
       secondaryCtaLink: '/services',
     },
     {

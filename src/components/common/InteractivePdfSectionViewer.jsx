@@ -1897,19 +1897,10 @@ export const InteractivePdfSectionViewer = ({
             <div className="bg-white rounded-3xl border border-slate-200 shadow-md p-3 space-y-2 animate-fadeIn">
               <div className="flex items-center justify-between px-2">
                 <span className="text-xs font-bold text-slate-700">Official PDF Document Viewer:</span>
-                <a
-                  href={getAssetUrl(selectedCatalog.fileUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-primary hover:underline font-bold inline-flex items-center gap-1"
-                >
-                  <span>Open in Fullscreen</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
               </div>
               <div className="w-full h-96 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
                 <iframe
-                  src={getAssetUrl(selectedCatalog.fileUrl)}
+                  src={`${getAssetUrl(selectedCatalog.fileUrl)}#toolbar=0&navpanes=0&scrollbar=1`}
                   title="PDF Catalog Viewer"
                   width="100%"
                   height="100%"

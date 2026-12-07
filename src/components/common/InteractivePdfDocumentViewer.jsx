@@ -103,34 +103,35 @@ export const InteractivePdfDocumentViewer = ({
     pageTextDataRef.current = {};
 
     const loadPdfData = async () => {
+      if (!pdfUrl) {
+        if (!cancelled) {
+          setError('No PDF has been uploaded for this selection yet.');
+          setLoading(false);
+        }
+        return;
+      }
+
       // Build candidate URLs to try in order
       const candidates = [];
 
-      if (pdfUrl) {
-        if (pdfUrl.startsWith('http://') || pdfUrl.startsWith('https://')) {
-          candidates.push(pdfUrl);
-        } else if (pdfUrl.startsWith('/uploads/') || pdfUrl.includes('uploads/')) {
-          // Uploaded file on backend - prioritize backend asset URL
-          candidates.push(getAssetUrl(pdfUrl));
-          candidates.push(pdfUrl);
-          if (typeof window !== 'undefined') {
-            candidates.push(`${window.location.origin}${pdfUrl.startsWith('/') ? pdfUrl : `/${pdfUrl}`}`);
-          }
-        } else {
-          // Static public asset
-          const cleanPath = pdfUrl.startsWith('/') ? pdfUrl : `/${pdfUrl}`;
-          if (typeof window !== 'undefined') {
-            candidates.push(`${window.location.origin}${cleanPath}`);
-          }
-          candidates.push(cleanPath);
-          candidates.push(getAssetUrl(pdfUrl));
+      if (pdfUrl.startsWith('http://') || pdfUrl.startsWith('https://')) {
+        candidates.push(pdfUrl);
+      } else if (pdfUrl.startsWith('/uploads/') || pdfUrl.includes('uploads/')) {
+        // Uploaded file on backend - prioritize backend asset URL
+        candidates.push(getAssetUrl(pdfUrl));
+        candidates.push(pdfUrl);
+        if (typeof window !== 'undefined') {
+          candidates.push(`${window.location.origin}${pdfUrl.startsWith('/') ? pdfUrl : `/${pdfUrl}`}`);
         }
+      } else {
+        // Static public asset
+        const cleanPath = pdfUrl.startsWith('/') ? pdfUrl : `/${pdfUrl}`;
+        if (typeof window !== 'undefined') {
+          candidates.push(`${window.location.origin}${cleanPath}`);
+        }
+        candidates.push(cleanPath);
+        candidates.push(getAssetUrl(pdfUrl));
       }
-
-      if (typeof window !== 'undefined') {
-        candidates.push(`${window.location.origin}/sample-catalog.pdf`);
-      }
-      candidates.push('/sample-catalog.pdf');
 
       let arrayBuffer = null;
       let lastErr = null;
@@ -301,7 +302,7 @@ export const InteractivePdfDocumentViewer = ({
   const handleZoomOut = () => setScale((s) => Math.max(0.7, +(s - 0.15).toFixed(2)));
   const handleResetZoom = () => setScale(1.15);
 
-  const effectivePdfAsset = pdfUrl ? getAssetUrl(pdfUrl) : '/sample-catalog.pdf';
+  const effectivePdfAsset = pdfUrl ? getAssetUrl(pdfUrl) : '';
 
   // Pre-build O(1) lookup map for availableProducts so multi-thousand-item PDFs match instantaneously
   const productLookupMap = useMemo(() => {

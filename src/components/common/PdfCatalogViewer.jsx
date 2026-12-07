@@ -195,7 +195,13 @@ export const PdfCatalogViewer = ({
     const requestId = ++catalogRequestRef.current;
     setLoading(true);
     try {
-      const res = await api.get('/pdf-catalog');
+      const initialParams = selectedCatalogId
+        ? { catalogId: selectedCatalogId }
+        : {
+            ...(activeBrand !== 'ALL' ? { brand: activeBrand } : {}),
+            ...(activeBrand === 'ALL' && activeCategory !== 'ALL' ? { category: activeCategory } : {}),
+          };
+      const res = await api.get('/pdf-catalog', { params: initialParams });
       const catalog = res?.data?.categories ? res.data : res?.data || res;
       if (!Array.isArray(catalog?.categories)) {
         throw new Error('The public PDF catalog response is invalid.');
