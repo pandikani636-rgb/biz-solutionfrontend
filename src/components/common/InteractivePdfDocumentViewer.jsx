@@ -524,6 +524,7 @@ const PdfPageRenderer = ({
     pageNum <= 2 || Boolean(searchTerm && matches.some((m) => m.pageNum === pageNum))
   );
   const [viewportDims, setViewportDims] = useState({ width: 0, height: 0 });
+  const [viewportObj, setViewportObj] = useState(null);
   const [pageMatches, setPageMatches] = useState([]);
   const [productHotspots, setProductHotspots] = useState([]);
 
@@ -555,19 +556,20 @@ const PdfPageRenderer = ({
     }
   }, [searchTerm, matches, pageNum, isVisible]);
 
-  // Render Page to Canvas
+  // Render Page to Canvas (decoupled from search/hotspot state so canvas render is never cancelled mid-flight)
   useEffect(() => {
     let isCancelled = false;
     let renderTask = null;
 
     const renderPage = async () => {
-      if (!isVisible) return;
+      if (!isVisible || !pdfDoc) return;
       try {
         const page = await pdfDoc.getPage(pageNum);
         if (isCancelled) return;
 
         const viewport = page.getViewport({ scale });
         setViewportDims({ width: viewport.width, height: viewport.height });
+        setViewportObj(viewport);
 
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -580,7 +582,7 @@ const PdfPageRenderer = ({
         canvas.style.width = `${Math.floor(viewport.width)}px`;
         canvas.style.height = `${Math.floor(viewport.height)}px`;
 
-        ctx.transform(outputScale, 0, 0, outputScale, 0, 0);
+        ctx.setTransform(outputScale, 0, 0, outputScale, 0, 0);
 
         const renderContext = {
           canvasContext: ctx,
@@ -594,219 +596,15 @@ const PdfPageRenderer = ({
         setRendered(true);
 
         // Fetch text content if not already cached
-        let textData = pageTextDataRef.current[pageNum];
-        if (!textData) {
+        if (!pageTextDataRef.current[pageNum]) {
           const textContent = await page.getTextContent();
-          textData = {
+          pageTextDataRef.current[pageNum] = {
             page,
             items: textContent.items,
           };
-          pageTextDataRef.current[pageNum] = textData;
         }
-
-        // 1. Calculate highlights for this page if searchTerm exists
-        if (searchTerm && searchTerm.trim()) {
-          const cleanQ = searchTerm.trim().toLowerCase();
-          const pMatches = [];
-
-          textData.items.forEach((item, itemIdx) => {
-            const strLower = (item.str || '').toLowerCase();
-            if (strLower.includes(cleanQ)) {
-              const rect = getItemRect(viewport, item, scale);
-              if (rect) {
-                const globalIdx = matches.findIndex(
-                  (m) => m.pageNum === pageNum && m.itemIdx === itemIdx
-                );
-                pMatches.push({
-                  rect,
-                  text: item.str,
-                  globalIdx: globalIdx >= 0 ? globalIdx : 0,
-                });
-              }
-            }
-          });
-          setPageMatches(pMatches);
-        } else {
-          setPageMatches([]);
-        }
-
-        // 2. Calculate Column-Accurate Clickable Product Hotspots on this page (User Requirement)
-        // "intha Pdf la ye Antha Product eh Clcikable Ah venum Atha Click panaa Left side la Nammaa Click Panra Product Left Side la Show Akanum"
-        const hotspots = [];
-        const seenKeys = new Set();
-
-        // Multi-column cell extraction from raw text items
-        const lineMap = new Map();
-        (textData.items || []).forEach((it, idx) => {
-          if (!it.str || !it.str.trim()) return;
-          const yKey = Math.round(it.transform[5] * 2) / 2;
-          if (!lineMap.has(yKey)) lineMap.set(yKey, []);
-          lineMap.get(yKey).push({ ...it, idx });
-        });
-
-        const isStopword = (s) =>
-          /^(page|total|mrp|price|list|sl|no|rate|rs|inr|sr|date|qty|hsn|code|desc|description|dimensions?|standard|series|model|inch|size|w\.e\.f|applicable|gst|taxes|terms|conditions|balumuni|industrial|power|transmission|classical|wrapped)$/i.test(
-            s.trim()
-          );
-
-        lineMap.forEach((lineItems) => {
-          // Sort line items horizontally by X position
-          lineItems.sort((a, b) => a.transform[4] - b.transform[4]);
-
-          for (let i = 0; i < lineItems.length; i++) {
-            const it = lineItems[i];
-            const str = it.str.trim();
-            if (isStopword(str) || str.length < 2) continue;
-
-            // Pattern 1: Belts (A 18, B 24, SPA 1250, 3V 500, etc.)
-            const isBeltCode =
-              /^([A-E]|SP[A-Z]|[1-9][0-9]*[A-Z]?|[358]V|[A-Z]{1,3})\s*(\d+[A-Z0-9\/\.\-]*)$/i.test(str) ||
-              /^(A|B|C|D|E|SPA|SPB|SPC|SPZ|3V|5V|8V)\s+\d+$/i.test(str) ||
-              /^(AX|BX|CX|XPZ|XPA|XPB|XPC)\s+\d+$/i.test(str);
-
-            // Pattern 2: Bearings & Roller Chains (6204, 6405, 08B-1, etc.)
-            const isBearingOrChainCode =
-              /^[0-9]{4,5}[A-Z0-9\-\.\/]*$/i.test(str) ||
-              /^[0-9]{2}[A-Z]\-[0-9]+$/i.test(str) ||
-              /^(NU|NJ|NUP|UC|UCP|UCF|UK|6[0-9]{3}|7[0-9]{3}|3[0-9]{4}|2[0-9]{4})\s*[A-Z0-9\-\.\/]*$/i.test(str);
-
-            // Pattern 3: Matches part number in availableProducts
-            const matchedInAvail = (availableProducts || []).find((p) => {
-              const pClean = p.partNumber
-                .toLowerCase()
-                .replace(
-                  /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
-                  ''
-                )
-                .trim();
-              const sClean = str
-                .toLowerCase()
-                .replace(
-                  /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
-                  ''
-                )
-                .trim();
-              return pClean === sClean || (pClean.length >= 3 && sClean === pClean);
-            });
-
-            if (isBeltCode || isBearingOrChainCode || matchedInAvail) {
-              // Search forward on the same line for an adjacent price
-              let priceItem = null;
-              for (let j = i + 1; j < Math.min(i + 4, lineItems.length); j++) {
-                const candidate = lineItems[j];
-                const cStr = candidate.str.trim();
-                const dist = candidate.transform[4] - it.transform[4];
-                if (dist > 180) break; // exceeded column boundary
-                if (/^\d{2,6}(\.\d{2})?$/.test(cStr)) {
-                  priceItem = candidate;
-                  i = j; // skip forward past price item
-                  break;
-                }
-              }
-
-              const r1 = getItemRect(viewport, it, scale);
-              if (r1) {
-                const r2 = priceItem ? getItemRect(viewport, priceItem, scale) : null;
-                const minX = r2 ? Math.min(r1.x, r2.x) : r1.x;
-                const maxX = r2 ? Math.max(r1.x + r1.width, r2.x + r2.width) : r1.x + r1.width + 45;
-                const minY = r2 ? Math.min(r1.y, r2.y) : r1.y;
-                const maxY = r2 ? Math.max(r1.y + r1.height, r2.y + r2.height) : r1.y + r1.height;
-
-                const width = Math.max(maxX - minX + 8, 55);
-                const height = Math.max(maxY - minY + 4, 16);
-
-                const effectiveBrand = brandName && brandName !== 'ALL' ? brandName : (matchedInAvail?.brand || 'PIX');
-                const rawCode = str.trim();
-                const partNumber =
-                  matchedInAvail?.partNumber ||
-                  (rawCode.toLowerCase().startsWith(effectiveBrand.toLowerCase())
-                    ? rawCode
-                    : `${effectiveBrand} ${rawCode}`);
-
-                const mrp = priceItem
-                  ? parseFloat(priceItem.str.trim().replace(/,/g, ''))
-                  : (matchedInAvail?.mrp || 250);
-
-                const discPct = Number(matchedInAvail?.discountPercentage) || discountPercentage || 48;
-                const wholesalePrice = Math.round(mrp * (1 - discPct / 100));
-
-                const key = `${Math.round(minX / 10)}_${Math.round(minY / 6)}_${partNumber}`;
-                if (!seenKeys.has(key)) {
-                  seenKeys.add(key);
-                  hotspots.push({
-                    product: matchedInAvail
-                      ? {
-                          ...matchedInAvail,
-                          mrp,
-                          wholesalePrice,
-                          discountPercentage: discPct,
-                        }
-                      : {
-                          partNumber,
-                          name: `${effectiveBrand} ${rawCode} Industrial Component`,
-                          brand: effectiveBrand,
-                          categoryName: matchedInAvail?.categoryName || 'Power Transmission Belts',
-                          dimensions: `Genuine Manufacturer Price List Item`,
-                          mrp,
-                          discountPercentage: discPct,
-                          wholesalePrice,
-                          image:
-                            matchedInAvail?.image ||
-                            'https://cobrel.co.za/wp-content/uploads/2019/10/Classical-V-Belts-copy3.png',
-                          specifications: `Item Code: ${rawCode} • Official Price List Entry • Wholesale: ₹${wholesalePrice}`,
-                        },
-                    rect: {
-                      x: Math.max(0, minX - 3),
-                      y: Math.max(0, minY - 2),
-                      width,
-                      height,
-                    },
-                  });
-                }
-              }
-            }
-          }
-        });
-
-        // Ensure any matching products from availableProducts that weren't captured also get hotspots
-        (availableProducts || []).forEach((prod) => {
-          const pClean = prod.partNumber.toLowerCase().trim();
-          const pShort = pClean
-            .replace(
-              /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
-              ''
-            )
-            .trim();
-
-          const matches = (textData.items || []).filter((it) => {
-            const s = (it.str || '').toLowerCase().trim();
-            if (!s || s.length < 2) return false;
-            return s === pClean || s === pShort || (pShort.length >= 4 && s.includes(pShort));
-          });
-
-          matches.forEach((it) => {
-            const r = getItemRect(viewport, it, scale);
-            if (r) {
-              const key = `${Math.round(r.x / 10)}_${Math.round(r.y / 6)}_${prod.partNumber}`;
-              if (!seenKeys.has(key)) {
-                seenKeys.add(key);
-                hotspots.push({
-                  product: prod,
-                  rect: {
-                    x: Math.max(0, r.x - 3),
-                    y: Math.max(0, r.y - 2),
-                    width: Math.max(r.width + 12, 55),
-                    height: Math.max(r.height + 4, 16),
-                  },
-                });
-              }
-            }
-          });
-        });
-
-        setProductHotspots(hotspots);
       } catch (err) {
-        if (!isCancelled) {
+        if (!isCancelled && err?.name !== 'RenderingCancelledException') {
           console.error(`[Page ${pageNum} Render Error]`, err);
         }
       }
@@ -822,7 +620,215 @@ const PdfPageRenderer = ({
         } catch (e) {}
       }
     };
-  }, [pdfDoc, pageNum, scale, searchTerm, matches, availableProducts, brandName, discountPercentage]);
+  }, [pdfDoc, pageNum, scale, isVisible]);
+
+  // Compute highlights and clickable hotspots after page renders or when search/products update
+  useEffect(() => {
+    if (!rendered || !viewportObj) return;
+    const textData = pageTextDataRef.current[pageNum];
+    if (!textData) return;
+
+    const viewport = viewportObj;
+
+    // 1. Calculate highlights for this page if searchTerm exists
+    if (searchTerm && searchTerm.trim()) {
+      const cleanQ = searchTerm.trim().toLowerCase();
+      const pMatches = [];
+
+      textData.items.forEach((item, itemIdx) => {
+        const strLower = (item.str || '').toLowerCase();
+        if (strLower.includes(cleanQ)) {
+          const rect = getItemRect(viewport, item, scale);
+          if (rect) {
+            const globalIdx = matches.findIndex(
+              (m) => m.pageNum === pageNum && m.itemIdx === itemIdx
+            );
+            pMatches.push({
+              rect,
+              text: item.str,
+              globalIdx: globalIdx >= 0 ? globalIdx : 0,
+            });
+          }
+        }
+      });
+      setPageMatches(pMatches);
+    } else {
+      setPageMatches([]);
+    }
+
+    // 2. Calculate Column-Accurate Clickable Product Hotspots on this page
+    const hotspots = [];
+    const seenKeys = new Set();
+
+    const lineMap = new Map();
+    (textData.items || []).forEach((it, idx) => {
+      if (!it.str || !it.str.trim()) return;
+      const yKey = Math.round(it.transform[5] * 2) / 2;
+      if (!lineMap.has(yKey)) lineMap.set(yKey, []);
+      lineMap.get(yKey).push({ ...it, idx });
+    });
+
+    const isStopword = (s) =>
+      /^(page|total|mrp|price|list|sl|no|rate|rs|inr|sr|date|qty|hsn|code|desc|description|dimensions?|standard|series|model|inch|size|w\.e\.f|applicable|gst|taxes|terms|conditions|balumuni|industrial|power|transmission|classical|wrapped)$/i.test(
+        s.trim()
+      );
+
+    lineMap.forEach((lineItems) => {
+      lineItems.sort((a, b) => a.transform[4] - b.transform[4]);
+
+      for (let i = 0; i < lineItems.length; i++) {
+        const it = lineItems[i];
+        const str = it.str.trim();
+        if (isStopword(str) || str.length < 2) continue;
+
+        // Pattern 1: Belts with or without space (A18, B65, A 18, SPA 1250, SPZ600, AX18, SPAX640, 3V200, 8V1000, PL 1270, etc.)
+        const isBeltCode =
+          /^([A-E]X?|SP[ABCZ]X?|[358]VX?|AA|BB|CC|P[JKLM]|1[1357]A|20A|[MT]X)\s*\d+(?:\.\d+)?$/i.test(str) ||
+          /^([A-E]|SP[A-Z]|[1-9][0-9]*[A-Z]?|[358]V|[A-Z]{1,3})\s*(\d+[A-Z0-9\/\.\-]*)$/i.test(str);
+
+        // Pattern 2: Bearings & Roller Chains (6204, 6405, 08B-1, etc.)
+        const isBearingOrChainCode =
+          /^[0-9]{4,5}[A-Z0-9\-\.\/]*$/i.test(str) ||
+          /^[0-9]{2}[A-Z]\-[0-9]+$/i.test(str) ||
+          /^(NU|NJ|NUP|UC|UCP|UCF|UK|6[0-9]{3}|7[0-9]{3}|3[0-9]{4}|2[0-9]{4})\s*[A-Z0-9\-\.\/]*$/i.test(str);
+
+        const matchedInAvail = (availableProducts || []).find((p) => {
+          const pClean = p.partNumber
+            .toLowerCase()
+            .replace(
+              /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
+              ''
+            )
+            .trim();
+          const sClean = str
+            .toLowerCase()
+            .replace(
+              /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
+              ''
+            )
+            .trim();
+          return pClean === sClean || (pClean.length >= 3 && sClean === pClean);
+        });
+
+        if (isBeltCode || isBearingOrChainCode || matchedInAvail) {
+          // Search forward on the same line for adjacent numeric price (use last price if length + MRP)
+          let priceItem = null;
+          let lastIdx = i;
+          for (let j = i + 1; j < Math.min(i + 5, lineItems.length); j++) {
+            const candidate = lineItems[j];
+            const cStr = candidate.str.trim();
+            const dist = candidate.transform[4] - it.transform[4];
+            if (dist > 220) break;
+            if (/^\d{2,6}(\.\d{2})?$/.test(cStr)) {
+              priceItem = candidate;
+              lastIdx = j;
+            }
+          }
+          if (lastIdx > i) i = lastIdx;
+
+          const r1 = getItemRect(viewport, it, scale);
+          if (r1) {
+            const r2 = priceItem ? getItemRect(viewport, priceItem, scale) : null;
+            const minX = r2 ? Math.min(r1.x, r2.x) : r1.x;
+            const maxX = r2 ? Math.max(r1.x + r1.width, r2.x + r2.width) : r1.x + r1.width + 45;
+            const minY = r2 ? Math.min(r1.y, r2.y) : r1.y;
+            const maxY = r2 ? Math.max(r1.y + r1.height, r2.y + r2.height) : r1.y + r1.height;
+
+            const width = Math.max(maxX - minX + 8, 55);
+            const height = Math.max(maxY - minY + 4, 16);
+
+            const effectiveBrand = brandName && brandName !== 'ALL' ? brandName : (matchedInAvail?.brand || 'PIX');
+            const rawCode = str.trim();
+            const partNumber =
+              matchedInAvail?.partNumber ||
+              (rawCode.toLowerCase().startsWith(effectiveBrand.toLowerCase())
+                ? rawCode
+                : `${effectiveBrand} ${rawCode}`);
+
+            const mrp = matchedInAvail?.mrp
+              ? Number(matchedInAvail.mrp)
+              : priceItem
+              ? parseFloat(priceItem.str.trim().replace(/,/g, ''))
+              : 250;
+
+            const discPct = Number(matchedInAvail?.discountPercentage) || discountPercentage || 48;
+            const wholesalePrice = matchedInAvail?.wholesalePrice || Math.round(mrp * (1 - discPct / 100));
+
+            const key = `${Math.round(minX / 10)}_${Math.round(minY / 6)}_${partNumber}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              hotspots.push({
+                product: matchedInAvail
+                  ? {
+                      ...matchedInAvail,
+                      mrp,
+                      wholesalePrice,
+                      discountPercentage: discPct,
+                    }
+                  : {
+                      partNumber,
+                      name: `${effectiveBrand} ${rawCode} Industrial Component`,
+                      brand: effectiveBrand,
+                      categoryName: matchedInAvail?.categoryName || 'Power Transmission Belts',
+                      dimensions: `Genuine Manufacturer Price List Item`,
+                      mrp,
+                      discountPercentage: discPct,
+                      wholesalePrice,
+                      image:
+                        matchedInAvail?.image ||
+                        'https://cobrel.co.za/wp-content/uploads/2019/10/Classical-V-Belts-copy3.png',
+                      specifications: `Item Code: ${rawCode} • Official Price List Entry • Wholesale: ₹${wholesalePrice}`,
+                    },
+                rect: {
+                  x: Math.max(0, minX - 3),
+                  y: Math.max(0, minY - 2),
+                  width,
+                  height,
+                },
+              });
+            }
+          }
+        }
+      }
+    });
+
+    (availableProducts || []).forEach((prod) => {
+      const pClean = prod.partNumber.toLowerCase().trim();
+      const pShort = pClean
+        .replace(
+          /^(diamond|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|bharat\s+bijlee|shanthi\s+gears|vignesh\s+gears|ntn)\s+/i,
+          ''
+        )
+        .trim();
+
+      const itemMatches = (textData.items || []).filter((it) => {
+        const s = (it.str || '').toLowerCase().trim();
+        if (!s || s.length < 2) return false;
+        return s === pClean || s === pShort || (pShort.length >= 4 && s.includes(pShort));
+      });
+
+      itemMatches.forEach((it) => {
+        const r = getItemRect(viewport, it, scale);
+        if (r) {
+          const key = `${Math.round(r.x / 10)}_${Math.round(r.y / 6)}_${prod.partNumber}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            hotspots.push({
+              product: prod,
+              rect: {
+                x: Math.max(0, r.x - 3),
+                y: Math.max(0, r.y - 2),
+                width: Math.max(r.width + 12, 55),
+                height: Math.max(r.height + 4, 16),
+              },
+            });
+          }
+        }
+      });
+    });
+
+    setProductHotspots(hotspots);
+  }, [rendered, viewportObj, pageNum, scale, searchTerm, matches, availableProducts, brandName, discountPercentage]);
 
   // Click on page container to select nearest product cell
   const handlePageClick = (e) => {

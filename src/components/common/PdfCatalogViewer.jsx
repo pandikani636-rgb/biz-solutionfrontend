@@ -229,7 +229,7 @@ export const PdfCatalogViewer = ({
       ? { catalogId: selectedCatalogId }
       : {
           ...(activeBrand !== 'ALL' ? { brand: activeBrand } : {}),
-          ...(activeCategory !== 'ALL' ? { category: activeCategory } : {}),
+          ...(activeBrand === 'ALL' && activeCategory !== 'ALL' ? { category: activeCategory } : {}),
         };
 
     const loadSelectedCatalog = async () => {
@@ -359,14 +359,17 @@ export const PdfCatalogViewer = ({
           const categoryName = String(product.categoryName || category.name || '').trim();
           const section = String(product.section || product.subcategoryName || subcategory.name || '').trim();
           const partNumber = String(product.partNumber || product._id || `${category.name}-${subcategory.name}-${index}`).trim();
-          const matchesBrand = !brandQuery || (
-            brand &&
-            (brand.toLowerCase() === brandQuery || brand.toLowerCase().includes(brandQuery) || brandQuery.includes(brand.toLowerCase()))
-          );
-          const matchesCategory = !categoryQuery || (
+          const matchesBrand =
+            !brandQuery ||
+            (brand &&
+              (brand.toLowerCase() === brandQuery ||
+                brand.toLowerCase().includes(brandQuery) ||
+                brandQuery.includes(brand.toLowerCase())));
+          const matchesCategory =
+            activeBrand !== 'ALL' ||
+            !categoryQuery ||
             categoryName.toLowerCase().includes(categoryQuery) ||
-            String(category._id || '').toLowerCase() === categoryQuery
-          );
+            String(category._id || '').toLowerCase() === categoryQuery;
           const catalogDisc = discountByCatalogId.get(String(product.catalogId));
           const discountPct =
             product.discountPercentage !== undefined && product.discountPercentage !== null
@@ -597,7 +600,7 @@ export const PdfCatalogViewer = ({
 
     skipBrandSyncRef.current = true;
     setActiveBrand(resolvedBrand);
-    setActiveCategory(inferredMake?.categoryId || 'ALL');
+    setActiveCategory('ALL');
     setActiveSection('ALL');
     setRightViewMode('sheet');
     if (onBrandSelect) onBrandSelect(resolvedBrand);
@@ -712,7 +715,7 @@ export const PdfCatalogViewer = ({
       return;
     }
 
-    // 4. Match with a Section name inside admin-uploaded PDF catalogs
+    // 4. Match with a Section name inside currently loaded or available PDF catalogs
     let matchedPdfForSection = null;
     let matchedSectionName = null;
     for (const cat of availableCatalogs) {
@@ -729,6 +732,18 @@ export const PdfCatalogViewer = ({
       if (matchedSectionName) break;
     }
 
+    if (!matchedSectionName) {
+      const matchedSec = currentSections.find(
+        (s) => s !== 'All Sections' && s.toLowerCase().includes(qLower)
+      );
+      if (matchedSec) {
+        setActiveSection(matchedSec);
+        if (onSectionChange) onSectionChange(matchedSec);
+        showToast(`Selected section: ${matchedSec}`);
+        return;
+      }
+    }
+
     if (matchedPdfForSection && matchedSectionName) {
       handleCatalogButtonClick(matchedPdfForSection.brand || 'ALL', matchedPdfForSection._id);
       setActiveSection(matchedSectionName);
@@ -737,7 +752,7 @@ export const PdfCatalogViewer = ({
       return;
     }
 
-    // 5. Match with a Part Number or Product Name strictly across admin-uploaded PDF catalogs
+    // 5. Match with a Part Number or Product Name across loaded PDF catalogs or availableProducts
     let matchedProd = null;
     let matchedProdCatalogId = '';
     for (const cat of availableCatalogs) {
@@ -755,6 +770,15 @@ export const PdfCatalogViewer = ({
         if (matchedProd) break;
       }
       if (matchedProd) break;
+    }
+
+    if (!matchedProd) {
+      matchedProd = availableProducts.find((p) =>
+        `${p.partNumber || ''} ${p.name || ''} ${p.specifications || ''}`.toLowerCase().includes(qLower)
+      );
+      if (matchedProd?.catalogId) {
+        matchedProdCatalogId = String(matchedProd.catalogId);
+      }
     }
 
     if (matchedProd) {

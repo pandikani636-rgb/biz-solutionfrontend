@@ -508,7 +508,7 @@ export const HomePage = () => {
       title: 'JK Fenner Industrial Belts & Precision Pulleys',
       subtitle: 'Official JK Fenner high-torque wrapped belts, raw-edge molded cogged belts, and taper-lock bush pulleys. Engineered for zero slip, whisper-quiet dampening, and heavy manufacturing uptime.',
       ctaText: 'Explore JK Fenner',
-      ctaLink: '/services?search=Fenner',
+      ctaLink: '/services?brand=JK%20Fenner',
       secondaryCtaText: 'Wholesale Price List',
       secondaryCtaLink: '/mrp-pricing',
     },
@@ -911,7 +911,7 @@ export const HomePage = () => {
             {allFourteenBrands.map((b) => (
               <Link
                 key={b.id}
-                to={`/services?search=${encodeURIComponent(b.name)}`}
+                to={`/services?brand=${encodeURIComponent(b.name)}`}
                 className="group bg-white rounded-2xl p-4 flex flex-col items-center justify-between text-center transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-primary border border-slate-200/90"
               >
                 <div className="w-full h-16 sm:h-18 flex items-center justify-center p-2 rounded-xl bg-slate-50 group-hover:bg-blue-50/50 transition-colors">
@@ -969,7 +969,7 @@ export const HomePage = () => {
                 {allFourteenBrands.map((b) => (
                   <Link
                     key={b.id}
-                    to={`/services?search=${encodeURIComponent(b.name)}`}
+                    to={`/services?brand=${encodeURIComponent(b.name)}`}
                     className="h-11 p-1 flex items-center justify-center bg-slate-50 hover:bg-blue-50/80 rounded-xl border border-slate-200/60 transition-all hover:scale-105"
                     title={b.fullName}
                   >

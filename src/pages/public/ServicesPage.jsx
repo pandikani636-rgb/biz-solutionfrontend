@@ -27,17 +27,54 @@ export const ServicesPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { categories, settings } = useSite();
 
+  const resolveBrandFromQuery = (q) => {
+    const clean = (q || '').trim().toLowerCase();
+    if (!clean) return null;
+    return (
+      FOURTEEN_OFFICIAL_MAKES.find(
+        (m) =>
+          m.code !== 'ALL' &&
+          (m.code.toLowerCase() === clean ||
+            m.name.toLowerCase() === clean ||
+            m.code.toLowerCase().includes(clean) ||
+            clean.includes(m.code.toLowerCase()))
+      ) || null
+    );
+  };
+
   // Search and selection states
-  const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [selectedBrand, setSelectedBrand] = useState(searchParams.get('brand') || 'ALL');
+  const initialBrandParam = searchParams.get('brand');
+  const initialSearchParam = searchParams.get('search') || '';
+  const matchedFromSearch = !initialBrandParam ? resolveBrandFromQuery(initialSearchParam) : null;
+
+  const [search, setSearch] = useState(matchedFromSearch ? '' : initialSearchParam);
+  const [selectedBrand, setSelectedBrand] = useState(
+    initialBrandParam || matchedFromSearch?.code || 'ALL'
+  );
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'ALL');
   const [selectedSection, setSelectedSection] = useState('ALL');
 
   // Sync state if URL query params change
   useEffect(() => {
-    if (searchParams.get('brand')) setSelectedBrand(searchParams.get('brand'));
-    if (searchParams.get('search')) setSearch(searchParams.get('search'));
-    if (searchParams.get('category')) setSelectedCategory(searchParams.get('category'));
+    const brandParam = searchParams.get('brand');
+    const searchParam = searchParams.get('search');
+    const categoryParam = searchParams.get('category');
+
+    if (brandParam) {
+      setSelectedBrand(brandParam);
+      setSelectedCategory('ALL');
+      setSearch('');
+    } else if (searchParam) {
+      const matched = resolveBrandFromQuery(searchParam);
+      if (matched) {
+        setSelectedBrand(matched.code);
+        setSelectedCategory('ALL');
+        setSearch('');
+      } else {
+        setSearch(searchParam);
+      }
+    }
+    if (categoryParam) setSelectedCategory(categoryParam);
   }, [searchParams]);
 
   // Dynamic sections available for currently selected brand or category
@@ -52,33 +89,20 @@ export const ServicesPage = () => {
     if (!q) return;
 
     // Check if search matches any brand
-    const matchedMake = FOURTEEN_OFFICIAL_MAKES.find(
-      (m) =>
-        m.code !== 'ALL' &&
-        (m.code.toLowerCase() === q ||
-          m.name.toLowerCase() === q ||
-          m.code.toLowerCase().includes(q) ||
-          m.name.toLowerCase().includes(q))
-    );
+    const matchedMake = resolveBrandFromQuery(q);
 
     if (matchedMake) {
       setSelectedBrand(matchedMake.code);
       setSelectedSection('ALL');
-      if (matchedMake.categoryId) setSelectedCategory(matchedMake.categoryId);
+      setSelectedCategory('ALL');
+      setSearch('');
     }
   };
 
   const handleBrandSelect = (brandCode) => {
     setSelectedBrand(brandCode);
     setSelectedSection('ALL');
-    if (brandCode === 'ALL') {
-      setSelectedCategory('ALL');
-    } else {
-      const makeObj = FOURTEEN_OFFICIAL_MAKES.find((m) => m.code === brandCode);
-      if (makeObj && makeObj.categoryId) {
-        setSelectedCategory(makeObj.categoryId);
-      }
-    }
+    setSelectedCategory('ALL');
   };
 
   const handleCategorySelect = (catId) => {
