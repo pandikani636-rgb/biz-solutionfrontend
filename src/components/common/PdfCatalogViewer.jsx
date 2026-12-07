@@ -45,11 +45,7 @@ import { InteractivePdfDocumentViewer } from './InteractivePdfDocumentViewer';
 import {
   FOURTEEN_OFFICIAL_MAKES,
   INDUSTRIAL_CATEGORIES,
-  OFFICIAL_BRAND_PRODUCTS,
-  BRAND_SECTIONS_MAP,
-  getSectionsForBrandOrCategory,
   matchesSectionFilter,
-  getProductsForBrand,
 } from '../../utils/officialBrandsData';
 
 const FALLBACK_IMAGE = 'https://cobrel.co.za/wp-content/uploads/2019/10/Classical-V-Belts-copy3.png';
@@ -318,24 +314,33 @@ export const PdfCatalogViewer = ({
       matchedCatalog ||
       (!brandQuery && !categoryQuery ? filteredCatalogs[0] || available[0] : null);
 
-    const finalUrl = catalog?.fileUrl || makeObj?.defaultPdfUrl || '/sample-catalog.pdf';
-    const finalTitle = catalog?.title || (makeObj ? `${makeObj.name} Official Manufacturer Catalog` : 'Official Manufacturer Price List');
-    const finalFileName = catalog?.fileName || (makeObj?.defaultPdfUrl ? makeObj.defaultPdfUrl.split('/').pop() : 'Catalog.pdf');
+    const finalUrl = catalog?.fileUrl ? getAssetUrl(catalog.fileUrl) : '';
+    const finalTitle =
+      catalog?.title ||
+      (brandQuery
+        ? `No PDF Uploaded for ${activeBrand}`
+        : categoryQuery
+        ? `No PDF Uploaded for ${activeCategory}`
+        : 'No Admin PDF Uploaded');
+    const finalFileName = catalog?.fileName || '';
 
     return {
       url: finalUrl,
       title: finalTitle,
       fileName: finalFileName,
       isBrandSpecific: Boolean(brandQuery || categoryQuery),
-      catalogId: catalog?._id,
+      catalogId: catalog?._id || null,
     };
   }, [catalogData, availableCatalogs, selectedCatalogId, activeBrand, activeCategory]);
 
-  // Extract products for the left side and right side sheet
+  // Extract products strictly from admin-uploaded PDF catalogs (no hardcoded fallback products)
   const availableProducts = useMemo(() => {
     const sourceCategories = catalogData?.categories || [];
     const brandByCatalogId = new Map(
       (catalogData?.catalogs || []).map((catalog) => [String(catalog._id), catalog.brand || ''])
+    );
+    const discountByCatalogId = new Map(
+      (catalogData?.catalogs || []).map((catalog) => [String(catalog._id), catalog.discountPercentage])
     );
     const brandQuery = selectedCatalogId || activeBrand === 'ALL' ? '' : activeBrand.toLowerCase().trim();
     const categoryQuery = selectedCatalogId || activeCategory === 'ALL' ? '' : activeCategory.toLowerCase().trim();
@@ -362,6 +367,19 @@ export const PdfCatalogViewer = ({
             categoryName.toLowerCase().includes(categoryQuery) ||
             String(category._id || '').toLowerCase() === categoryQuery
           );
+          const catalogDisc = discountByCatalogId.get(String(product.catalogId));
+          const discountPct =
+            product.discountPercentage !== undefined && product.discountPercentage !== null
+              ? Number(product.discountPercentage)
+              : catalogDisc !== undefined && catalogDisc !== null
+              ? Number(catalogDisc)
+              : currentBrandRule?.discountPct ?? 0;
+          const mrpVal = Number(product.mrp) || Number(product.price) || Number(product.wholesalePrice) || 0;
+          const wholesaleVal =
+            Number(product.wholesalePrice) ||
+            Number(product.price) ||
+            (mrpVal > 0 ? Math.round(mrpVal * (1 - discountPct / 100)) : 0);
+
           const normalized = {
             ...product,
             partNumber,
@@ -370,9 +388,9 @@ export const PdfCatalogViewer = ({
             categoryName,
             section,
             dimensions: product.dimensions || '',
-            mrp: Number(product.mrp) || Number(product.price) || Number(product.wholesalePrice) || 0,
-            discountPercentage: Number(product.discountPercentage) || currentBrandRule.discountPct || 48,
-            wholesalePrice: Number(product.wholesalePrice) || Number(product.price) || Number(product.mrp) || 0,
+            mrp: mrpVal,
+            discountPercentage: discountPct,
+            wholesalePrice: wholesaleVal,
             image: product.image || subcategory.image || category.image || currentBrandRule.image || FALLBACK_IMAGE,
             specifications: product.specifications || product.description || '',
           };
@@ -388,23 +406,6 @@ export const PdfCatalogViewer = ({
         });
       });
     });
-
-    // If backend products are empty or fewer, augment with authentic brand catalog products
-    if (products.length === 0) {
-      const brandItems = getProductsForBrand(activeBrand, activeSection);
-      if (brandItems && brandItems.length > 0) {
-        brandItems.forEach((p) => {
-          if (!query || `${p.partNumber} ${p.name} ${p.brand} ${p.specifications}`.toLowerCase().includes(query)) {
-            products.push({
-              ...p,
-              discountPercentage: p.discountPercentage || currentBrandRule.discountPct || 48,
-              wholesalePrice: p.wholesalePrice || Math.round(p.mrp * (1 - (currentBrandRule.discountPct || 48) / 100)),
-              image: p.image || currentBrandRule.image || FALLBACK_IMAGE,
-            });
-          }
-        });
-      }
-    }
 
     return products;
   }, [catalogData, activeBrand, activeCategory, activeSection, currentBrandRule, productLocalSearch, selectedCatalogId]);
@@ -567,30 +568,28 @@ export const PdfCatalogViewer = ({
     );
   };
 
-  // Sections belonging to the currently selected PDF catalog or brand
+  // Sections belonging strictly to the currently loaded admin-uploaded PDF catalog(s)
   const currentSections = useMemo(() => {
     const extractedSections = [];
     const seen = new Set();
     const sourceCategories = catalogData?.categories || [];
 
-    if (selectedCatalogId || (activeBrand && activeBrand !== 'ALL')) {
-      sourceCategories.forEach((cat) => {
-        (cat.subcategories || []).forEach((sub) => {
-          const name = String(sub.name || '').trim();
-          if (name && !seen.has(name.toLowerCase())) {
-            seen.add(name.toLowerCase());
-            extractedSections.push(name);
-          }
-        });
+    sourceCategories.forEach((cat) => {
+      (cat.subcategories || []).forEach((sub) => {
+        const name = String(sub.name || '').trim();
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          extractedSections.push(name);
+        }
       });
-    }
+    });
 
     if (extractedSections.length > 0) {
       return ['All Sections', ...extractedSections];
     }
 
-    return getSectionsForBrandOrCategory(activeBrand, activeCategory);
-  }, [catalogData, selectedCatalogId, activeBrand, activeCategory]);
+    return [];
+  }, [catalogData]);
 
   const handleCatalogButtonClick = (brandCode, catalogId = null) => {
     const inferredMake = inferMakeFromText(brandCode);
@@ -713,27 +712,32 @@ export const PdfCatalogViewer = ({
       return;
     }
 
-    // 4. Match with a Section name in BRAND_SECTIONS_MAP or current catalog subcategories
-    let matchedSectionBrand = null;
+    // 4. Match with a Section name inside admin-uploaded PDF catalogs
+    let matchedPdfForSection = null;
     let matchedSectionName = null;
-    for (const [bKey, sections] of Object.entries(BRAND_SECTIONS_MAP)) {
-      const secMatch = sections.find((s) => s !== 'All Sections' && s.toLowerCase().includes(qLower));
-      if (secMatch) {
-        matchedSectionBrand = bKey;
-        matchedSectionName = secMatch;
-        break;
+    for (const cat of availableCatalogs) {
+      for (const c of cat.categories || []) {
+        for (const sub of c.subcategories || []) {
+          if (sub.name && sub.name.toLowerCase().includes(qLower)) {
+            matchedPdfForSection = cat;
+            matchedSectionName = sub.name;
+            break;
+          }
+        }
+        if (matchedSectionName) break;
       }
+      if (matchedSectionName) break;
     }
 
-    if (matchedSectionBrand && matchedSectionName) {
-      handleCatalogButtonClick(matchedSectionBrand);
+    if (matchedPdfForSection && matchedSectionName) {
+      handleCatalogButtonClick(matchedPdfForSection.brand || 'ALL', matchedPdfForSection._id);
       setActiveSection(matchedSectionName);
       if (onSectionChange) onSectionChange(matchedSectionName);
-      showToast(`Selected ${matchedSectionBrand} → ${matchedSectionName}`);
+      showToast(`Selected ${matchedPdfForSection.title || matchedPdfForSection.brand} → ${matchedSectionName}`);
       return;
     }
 
-    // 5. Match with a Part Number or Product Name across backend catalogs & OFFICIAL_BRAND_PRODUCTS
+    // 5. Match with a Part Number or Product Name strictly across admin-uploaded PDF catalogs
     let matchedProd = null;
     let matchedProdCatalogId = '';
     for (const cat of availableCatalogs) {
@@ -765,7 +769,10 @@ export const PdfCatalogViewer = ({
       setSelectedProduct({
         ...matchedProd,
         brand: matchedProd.brand || brandCode,
-        discountPercentage: Number(matchedProd.discountPercentage) || 48,
+        discountPercentage:
+          matchedProd.discountPercentage !== undefined && matchedProd.discountPercentage !== null
+            ? Number(matchedProd.discountPercentage)
+            : 48,
         wholesalePrice: Number(matchedProd.wholesalePrice) || Number(matchedProd.mrp) || 0,
       });
       if (onBrandSelect) onBrandSelect(brandCode);
@@ -774,32 +781,22 @@ export const PdfCatalogViewer = ({
       return;
     }
 
-    // Fallback check in OFFICIAL_BRAND_PRODUCTS
-    for (const [bKey, prods] of Object.entries(OFFICIAL_BRAND_PRODUCTS)) {
-      const found = prods.find((p) =>
-        `${p.partNumber || ''} ${p.name || ''} ${p.specifications || ''} ${p.section || ''}`.toLowerCase().includes(qLower)
-      );
-      if (found) {
-        handleCatalogButtonClick(bKey);
-        if (found.section) setActiveSection(found.section);
-        setSheetSearch(rawQuery);
-        setSelectedProduct(found);
-        if (onSearchChange) onSearchChange(rawQuery);
-        showToast(`Selected ${bKey} (${found.partNumber || found.name})`);
-        return;
-      }
-    }
-
     // Otherwise apply text search across current catalog view
     setSheetSearch(rawQuery);
     if (onSearchChange) onSearchChange(rawQuery);
   };
 
   // Price calculations for active selected product
-  const mrp = Number(selectedProduct?.mrp) || 2000;
-  const discountPct = Number(selectedProduct?.discountPercentage) || currentBrandRule.discountPct || 48;
+  const mrp = Number(selectedProduct?.mrp) || 0;
+  const discountPct = selectedProduct
+    ? selectedProduct.discountPercentage !== undefined && selectedProduct.discountPercentage !== null
+      ? Number(selectedProduct.discountPercentage)
+      : currentBrandRule?.discountPct ?? 0
+    : 0;
   const discountAmount = Math.round((mrp * discountPct) / 100);
-  const netWholesalePrice = selectedProduct?.wholesalePrice || Math.max(0, mrp - discountAmount);
+  const netWholesalePrice = selectedProduct
+    ? selectedProduct.wholesalePrice || Math.max(0, mrp - discountAmount)
+    : 0;
 
   // Line item multiplication on quantity change (GST rounded to nearest whole rupee: >= .5 up, < .5 floor):
   const lineSubtotal = Math.round(netWholesalePrice * selectedProductQty * 100) / 100;
@@ -1025,51 +1022,59 @@ export const PdfCatalogViewer = ({
 
               {/* Real-Time B2B Wholesale Pricing Breakdown with Quantity Multiplication */}
               {/* "admin Side Pdf La Ennaa Irukutho Antha Price Mattum tha Show Akanummm Athu badithan Show Akanum Inga User Ku varumpothu Ennaa Discount ohh Athu Calculate Aki Show Akanum USer Ku" */}
-              <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2.5">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-slate-500 font-medium">Official Admin List MRP (from PDF):</span>
-                  <span className="font-bold text-slate-800 line-through">
-                    {formatCurrency(mrp)}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-extrabold text-amber-700 flex items-center gap-1">
-                    <BadgePercent className="w-3.5 h-3.5" />
-                    Authorized Wholesale Discount ({discountPct}% OFF):
-                  </span>
-                  <span className="font-black text-amber-700">
-                    - {formatCurrency(discountAmount)}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center text-xs pt-1 border-t border-slate-200">
-                  <span className="text-slate-600 font-bold">Unit Net Wholesale Rate:</span>
-                  <span className="font-black text-slate-900 font-mono">
-                    {formatCurrency(netWholesalePrice)} / Unit
-                  </span>
-                </div>
-
-                {/* Real-Time Multiplied Order Total on Quantity Change */}
-                <div className="pt-2 border-t-2 border-dashed border-blue-200 flex justify-between items-baseline bg-blue-50/60 p-2.5 rounded-xl">
-                  <div>
-                    <span className="text-xs font-black uppercase tracking-wide text-blue-950 block">
-                      Total for {selectedProductQty} {selectedProductQty > 1 ? 'Units' : 'Unit'}:
-                    </span>
-                    <span className="text-[10px] text-slate-500">
-                      Subtotal: {formatCurrency(lineSubtotal)} + 18% GST ({formatCurrency(lineTax)})
+              {selectedProduct ? (
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2.5">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="text-slate-500 font-medium">Official Admin List MRP (from PDF):</span>
+                    <span className="font-bold text-slate-800 line-through">
+                      {formatCurrency(mrp)}
                     </span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-xl sm:text-2xl font-black text-blue-900 font-mono">
-                      {formatCurrency(lineGrandTotal)}
+
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-extrabold text-amber-700 flex items-center gap-1">
+                      <BadgePercent className="w-3.5 h-3.5" />
+                      Authorized Wholesale Discount ({discountPct}% OFF):
                     </span>
-                    <span className="text-[10px] text-emerald-700 block font-bold">
-                      (All Taxes &amp; Freight Included)
+                    <span className="font-black text-amber-700">
+                      - {formatCurrency(discountAmount)}
                     </span>
                   </div>
+
+                  <div className="flex justify-between items-center text-xs pt-1 border-t border-slate-200">
+                    <span className="text-slate-600 font-bold">Unit Net Wholesale Rate:</span>
+                    <span className="font-black text-slate-900 font-mono">
+                      {formatCurrency(netWholesalePrice)} / Unit
+                    </span>
+                  </div>
+
+                  {/* Real-Time Multiplied Order Total on Quantity Change */}
+                  <div className="pt-2 border-t-2 border-dashed border-blue-200 flex justify-between items-baseline bg-blue-50/60 p-2.5 rounded-xl">
+                    <div>
+                      <span className="text-xs font-black uppercase tracking-wide text-blue-950 block">
+                        Total for {selectedProductQty} {selectedProductQty > 1 ? 'Units' : 'Unit'}:
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        Subtotal: {formatCurrency(lineSubtotal)} + 18% GST ({formatCurrency(lineTax)})
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xl sm:text-2xl font-black text-blue-900 font-mono">
+                        {formatCurrency(lineGrandTotal)}
+                      </span>
+                      <span className="text-[10px] text-emerald-700 block font-bold">
+                        (All Taxes &amp; Freight Included)
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-center text-xs font-semibold text-slate-500">
+                  {activeBrand && activeBrand !== 'ALL'
+                    ? `No PDF has been uploaded by Admin for ${activeBrand} yet.`
+                    : 'No admin-uploaded PDF catalog is available yet.'}
+                </div>
+              )}
 
               {/* Quantity Selector & ADD TO CART Button (Requirement 4) */}
               <div className="space-y-3 pt-1">
@@ -1542,7 +1547,11 @@ export const PdfCatalogViewer = ({
                   <div className="md:hidden divide-y divide-slate-100">
                     {sheetFilteredProducts.length === 0 ? (
                       <div className="py-12 px-4 text-center text-xs text-slate-400">
-                        No products match "{sheetSearch}". Try searching for another part number or brand.
+                        {sheetSearch
+                          ? `No products match "${sheetSearch}" in admin-uploaded PDFs.`
+                          : activeBrand && activeBrand !== 'ALL'
+                          ? `No PDF uploaded in Admin Panel for ${activeBrand}. Only PDFs added in Admin Panel will show here.`
+                          : 'No PDF catalogs uploaded in Admin Panel yet. Only PDFs added in Admin Panel will show here.'}
                       </div>
                     ) : (
                       sheetFilteredProducts.map((p, idx) => {
@@ -1643,7 +1652,11 @@ export const PdfCatalogViewer = ({
                       {sheetFilteredProducts.length === 0 ? (
                         <tr>
                           <td colSpan="7" className="py-16 text-center text-slate-400">
-                            No products match "{sheetSearch}". Try searching for another part number or brand.
+                            {sheetSearch
+                              ? `No products match "${sheetSearch}" in admin-uploaded PDFs.`
+                              : activeBrand && activeBrand !== 'ALL'
+                              ? `No PDF uploaded in Admin Panel for ${activeBrand}. Only PDFs added in Admin Panel will show here.`
+                              : 'No PDF catalogs uploaded in Admin Panel yet. Only PDFs added in Admin Panel will show here.'}
                           </td>
                         </tr>
                       ) : (

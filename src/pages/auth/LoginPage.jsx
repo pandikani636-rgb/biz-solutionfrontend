@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Layers, Mail, Lock, LogIn, Eye, EyeOff } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, isAuthorizedAdminUser } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { BackButton } from '../../components/common/BackButton';
 import { showErrorAlert, showToast } from '../../utils/alerts';
@@ -20,21 +20,24 @@ export const LoginPage = () => {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    if (!email || !password) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
       showToast('Please enter both email and password', 'error');
       return;
     }
 
     setLoading(true);
     try {
-      const res = await login(email, password);
+      const res = await login(trimmedEmail, password);
       if (res.success) {
         showToast(`Welcome back, ${res.user.name}!`);
-        if (res.user.role === 'admin') {
+        if (isAuthorizedAdminUser(res.user)) {
           navigate(from.startsWith('/admin') ? from : '/admin');
         } else {
           navigate(from !== '/' && !from.startsWith('/admin') ? from : '/customer/bookings');
         }
+      } else {
+        showErrorAlert('Login Failed', res.message || 'Invalid credentials.');
       }
     } catch (err) {
       showErrorAlert('Login Failed', err.message);

@@ -115,6 +115,8 @@ export const Navbar = () => {
             </a>
           </div>
 
+          
+
           {/* Right: GSTIN & Portal Link */}
           <div className="flex items-center gap-3 lg:gap-4 flex-nowrap whitespace-nowrap shrink-0">
             <span className="inline-flex items-center gap-2 text-amber-300 text-sm md:text-base lg:text-lg font-black font-mono tracking-wide whitespace-nowrap">
