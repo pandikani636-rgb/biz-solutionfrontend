@@ -41,7 +41,10 @@ export const ImageUploadSection = () => {
   const fileInputRef = useRef(null);
   const mobileCameraRef = useRef(null);
 
-  // The 7 Required Form Fields
+  // The Form Fields (Contact + Part/Brand Specs)
+  const [brand, setBrand] = useState('All / Multiple Brands');
+  const [quantity, setQuantity] = useState('25');
+  const [partNumber, setPartNumber] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [contactNumber, setContactNumber] = useState('');
@@ -310,8 +313,13 @@ export const ImageUploadSection = () => {
       formData.append('location', location.trim() || 'Srivilliputtur / Tamil Nadu');
       formData.append('city', location.trim() || 'Srivilliputtur / Tamil Nadu');
       formData.append('gstNumber', gstNumber.trim());
-      formData.append('notes', notes.trim());
-      formData.append('partNotes', notes.trim());
+      const specPrefix = `[Brand: ${brand} | Qty: ${quantity || 1} | Parts: ${partNumber.trim() || 'N/A'}]`;
+      const combinedNotes = [specPrefix, notes.trim()].filter(Boolean).join(' — ');
+      formData.append('brand', brand);
+      formData.append('quantity', String(quantity || 1));
+      formData.append('partNumber', partNumber.trim());
+      formData.append('notes', combinedNotes);
+      formData.append('partNotes', combinedNotes);
       formData.append('width', String(dimensions.width));
       formData.append('height', String(dimensions.height));
 
@@ -375,8 +383,68 @@ export const ImageUploadSection = () => {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
-          {/* Left: Input Fields (1. Company Name, 2. Contact Person Name, 3. Contact Number, 4. Email ID, 5. Location, 6. GST Number, 7. Notes) */}
+          {/* Left: Input Fields (Primary Brand, Quantity, Part Numbers + Contact Info & Notes) */}
           <div className="lg:col-span-7 space-y-3.5">
+            {/* Brand & Estimated Quantity (from RFQ Spec Card) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  PRIMARY BRAND / MAKE *
+                </label>
+                <select
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-darkText text-xs focus:ring-2 focus:ring-primary focus:outline-none bg-white"
+                >
+                  <option value="All / Multiple Brands">Multiple Brands (Mixed BOM)</option>
+                  <option value="PIX">PIX Transmissions (Belts - 48% Off MRP)</option>
+                  <option value="JK Fenner">JK Fenner (Pulleys 25% Off / Belts 48% Off MRP)</option>
+                  <option value="Diamond">Diamond (Roller Chains &amp; Sprockets - Wholesale Rates)</option>
+                  <option value="NBC">NBC Bearings (Ball &amp; Taper Roller - 48% Off MRP)</option>
+                  <option value="FAG">FAG Bearings (Spherical &amp; Cylindrical - 48% Off MRP)</option>
+                  <option value="SKF">SKF Bearings (Deep Groove &amp; Angular - Flat 10% Off MRP)</option>
+                  <option value="Timken">Timken (Tapered Roller &amp; Heavy Bearings - 48% Off MRP)</option>
+                  <option value="NTN">NTN Bearings (High-Precision Machine Bearings)</option>
+                  <option value="Siemens">Siemens (IE2/IE3 Electric Motors &amp; Drives)</option>
+                  <option value="Crompton">Crompton (Heavy Duty Induction Motors)</option>
+                  <option value="ABB">ABB (High Efficiency IE3 / IE4 Motors)</option>
+                  <option value="Bharat Bijlee">Bharat Bijlee (Heavy Duty AC Motors &amp; Drives)</option>
+                  <option value="Shanthi Gears">Shanthi Gears (Industrial Gearboxes &amp; Spares)</option>
+                  <option value="Vignesh Gears">Vignesh Gears (Industrial Pinions &amp; Spur Gears)</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  ESTIMATED TOTAL QUANTITY *
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-black text-darkText text-xs focus:ring-2 focus:ring-primary focus:outline-none bg-white"
+                  placeholder="25"
+                />
+              </div>
+            </div>
+
+            {/* Part Numbers, Item Codes, or Sizes */}
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                PART NUMBERS, ITEM CODES, OR SIZES *
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={partNumber}
+                onChange={(e) => setPartNumber(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-primary focus:outline-none bg-white"
+                placeholder="e.g. 10 pcs 6204ZZ, 5 pcs 6313 open, 12 pcs PIX SPC 2360, 2 pcs Fenner Pulley 200 X 3C (2517 60mm)..."
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {/* 1. Company Name */}
               <div className="space-y-1">

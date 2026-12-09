@@ -392,9 +392,18 @@ export const Navbar = () => {
                 <span>{t('nav_home') || 'Home'}</span>
               </NavLink>
 
-              <NavLink to="/about" className={navLinkClass}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsCategoryDropdownOpen(false);
+                  const footerEl = document.getElementById('footer') || document.querySelector('footer');
+                  if (footerEl) footerEl.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className={navLinkClass({ isActive: false })}
+              >
                 <span>{t('nav_about') || 'About Us'}</span>
-              </NavLink>
+              </button>
 
               {/* Products Catalog with Direct Link & Category Dropdown */}
               <div
@@ -508,14 +517,18 @@ export const Navbar = () => {
                 <span>Travel Desk</span>
               </NavLink>
 
-              <NavLink to="/labour-insurance" className={navLinkClass}>
-                <HardHat className="h-4 w-4 text-amber-500 shrink-0" />
-                <span>Labour Insurance</span>
-              </NavLink>
-
-              <NavLink to="/contact" className={navLinkClass}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsCategoryDropdownOpen(false);
+                  const footerEl = document.getElementById('footer') || document.querySelector('footer');
+                  if (footerEl) footerEl.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className={navLinkClass({ isActive: false })}
+              >
                 <span>{t('nav_contact') || 'Contact'}</span>
-              </NavLink>
+              </button>
             </nav>
           </div>
         </div>
@@ -567,9 +580,17 @@ export const Navbar = () => {
                 {t('nav_home') || 'Home'}
               </NavLink>
 
-              <NavLink to="/about" onClick={() => setIsMobileMenuOpen(false)} className={mobileNavLinkClass}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  const footerEl = document.getElementById('footer') || document.querySelector('footer');
+                  if (footerEl) footerEl.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className={`${mobileNavLinkClass({ isActive: false })} w-full text-left`}
+              >
                 {t('nav_about') || 'About Us'}
-              </NavLink>
+              </button>
 
               <NavLink to="/services" onClick={() => setIsMobileMenuOpen(false)} className={mobileNavLinkClass}>
                 {t('nav_products') || 'Products Catalog'}
@@ -587,13 +608,17 @@ export const Navbar = () => {
                 Travel Desk (Train &amp; Flight)
               </NavLink>
 
-              <NavLink to="/labour-insurance" onClick={() => setIsMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                Labour Insurance
-              </NavLink>
-
-              <NavLink to="/contact" onClick={() => setIsMobileMenuOpen(false)} className={mobileNavLinkClass}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  const footerEl = document.getElementById('footer') || document.querySelector('footer');
+                  if (footerEl) footerEl.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className={`${mobileNavLinkClass({ isActive: false })} w-full text-left`}
+              >
                 {t('nav_contact') || 'Contact'}
-              </NavLink>
+              </button>
             </div>
 
             <div className="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">

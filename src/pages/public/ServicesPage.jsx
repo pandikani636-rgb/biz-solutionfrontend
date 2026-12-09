@@ -396,34 +396,6 @@ export const ServicesPage = () => {
           })}
         </div>
 
-        {/* All Active Admin-Uploaded PDFs (Direct 1-Click Access to Full Contents of Each PDF) */}
-        {activeCatalogs.length > 0 && (
-          <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5 mr-1">
-              <FileText className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Admin PDF Catalogs ({activeCatalogs.length}):</span>
-            </span>
-            {activeCatalogs.map((cat) => {
-              const isActivePdf = String(selectedCatalogId) === String(cat._id);
-              return (
-                <button
-                  key={cat._id}
-                  type="button"
-                  onClick={() => handleCatalogChipSelect(cat._id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                    isActivePdf
-                      ? 'bg-emerald-400 text-slate-950 font-black shadow-xs'
-                      : 'bg-white/5 hover:bg-white/15 text-blue-100 border border-white/10'
-                  }`}
-                >
-                  <span className="truncate max-w-[200px]">{cat.title}</span>
-                  <span className="text-[10px] opacity-80 font-mono">({cat.totalProducts || 0})</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* Dynamic Sections Bar - Rendered directly underneath */}
         {currentSections && currentSections.length > 0 && (
           <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs animate-fadeIn">

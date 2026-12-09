@@ -39,7 +39,7 @@ export const Footer = () => {
   const directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
 
   return (
-    <footer className="relative z-30 bg-gradient-to-b from-blue-950 via-[#0f2444] to-[#0a182d] text-white pt-16 pb-10 border-t border-blue-800/60 shadow-2xl select-none print:hidden">
+    <footer id="footer" className="relative z-30 bg-gradient-to-b from-blue-950 via-[#0f2444] to-[#0a182d] text-white pt-16 pb-10 border-t border-blue-800/60 shadow-2xl select-none print:hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-12">
         {/* Top Grid: 4 Columns (Brand & Contact, Quick Links, Products, Google Maps) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 pb-12 border-b border-blue-800/50">
