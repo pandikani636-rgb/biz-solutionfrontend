@@ -6,24 +6,14 @@ import {
   ChevronUp,
   ZoomIn,
   ZoomOut,
-  RotateCw,
-  Download,
-  ExternalLink,
-  Maximize2,
-  Minimize2,
   FileText,
   AlertCircle,
   X,
-  Sparkles,
-  ArrowRight,
   ShieldCheck,
-  CheckCircle2,
   MousePointerClick,
 } from 'lucide-react';
 import { Spinner } from './Spinner';
 import { getAssetUrl } from '../../services/api';
-import { formatCurrency } from '../../utils/formatters';
-import { showToast } from '../../utils/alerts';
 
 // Configure PDF.js worker (uses local self-hosted worker for 100% reliable rendering)
 if (typeof window !== 'undefined') {
@@ -104,8 +94,8 @@ export const InteractivePdfDocumentViewer = ({
 
     const loadPdfData = async () => {
       if (!pdfUrl) {
-        if (!cancelled) {
-          setError('No PDF has been uploaded for this selection yet.');
+        if (!isCancelled) {
+          setError('PDF Not Found');
           setLoading(false);
         }
         return;
@@ -116,13 +106,20 @@ export const InteractivePdfDocumentViewer = ({
 
       if (pdfUrl.startsWith('http://') || pdfUrl.startsWith('https://')) {
         candidates.push(pdfUrl);
+        if (pdfUrl.includes('/uploads/')) {
+          const uploadFile = pdfUrl.split('/uploads/').pop();
+          if (uploadFile && typeof window !== 'undefined') {
+            candidates.push(`${window.location.origin}/uploads/${uploadFile}`);
+            candidates.push(getAssetUrl(`/uploads/${uploadFile}`));
+          }
+        }
       } else if (pdfUrl.startsWith('/uploads/') || pdfUrl.includes('uploads/')) {
-        // Uploaded file on backend - prioritize backend asset URL
-        candidates.push(getAssetUrl(pdfUrl));
-        candidates.push(pdfUrl);
+        // Uploaded file on backend - prioritize same-origin proxy & backend asset URL
         if (typeof window !== 'undefined') {
           candidates.push(`${window.location.origin}${pdfUrl.startsWith('/') ? pdfUrl : `/${pdfUrl}`}`);
         }
+        candidates.push(getAssetUrl(pdfUrl));
+        candidates.push(pdfUrl);
       } else {
         // Static public asset
         const cleanPath = pdfUrl.startsWith('/') ? pdfUrl : `/${pdfUrl}`;
@@ -302,7 +299,16 @@ export const InteractivePdfDocumentViewer = ({
   const handleZoomOut = () => setScale((s) => Math.max(0.7, +(s - 0.15).toFixed(2)));
   const handleResetZoom = () => setScale(1.15);
 
-  const effectivePdfAsset = pdfUrl ? getAssetUrl(pdfUrl) : '';
+  // Prevent keyboard shortcuts for Save (Ctrl+S / Cmd+S) and Print (Ctrl+P / Cmd+P) when viewing PDF
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'p')) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Pre-build O(1) lookup map for availableProducts so multi-thousand-item PDFs match instantaneously
   const productLookupMap = useMemo(() => {
@@ -328,7 +334,11 @@ export const InteractivePdfDocumentViewer = ({
   }, [availableProducts]);
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden bg-slate-900 text-white">
+    <div
+      className="flex flex-col flex-1 overflow-hidden bg-slate-900 text-white no-pdf-print"
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+    >
       {/* 1. Sleek PDF Toolbar: Search, In-doc Matches, Zoom Controls & Fullscreen */}
       <div className="p-3 sm:p-4 bg-slate-950/95 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Search input with Next/Prev match navigation */}
@@ -452,17 +462,8 @@ export const InteractivePdfDocumentViewer = ({
           <div className="py-20 px-6 max-w-md text-center bg-rose-950/40 border border-rose-800/60 rounded-3xl space-y-4">
             <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
             <div>
-              <p className="text-sm font-black text-rose-200">Unable to Display PDF</p>
+              <p className="text-sm font-black text-rose-200">PDF Not Found</p>
               <p className="text-xs text-slate-400 mt-1">{error}</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-slate-800 text-white font-bold text-xs rounded-xl hover:bg-slate-700 cursor-pointer"
-              >
-                Retry
-              </button>
             </div>
           </div>
         ) : numPages > 0 ? (

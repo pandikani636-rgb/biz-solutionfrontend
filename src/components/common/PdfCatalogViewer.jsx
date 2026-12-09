@@ -1,34 +1,26 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Layers,
   Search,
   FolderOpen,
   Package,
   BadgePercent,
-  Truck,
   ArrowRight,
-  Sparkles,
   FileText,
   RotateCcw,
   ShieldCheck,
-  ExternalLink,
   CheckCircle2,
   X,
-  SlidersHorizontal,
   Plus,
   Minus,
   Trash2,
   ShoppingBag,
-  UploadCloud,
-  Printer,
-  Download,
-  Info,
-  Check,
+  AlertCircle,
   Eye,
   FileSpreadsheet,
-  MousePointerClick,
   CheckCircle,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import api, { getAssetUrl } from '../../services/api';
 import { formatCurrency, roundGstAmount } from '../../utils/formatters';
@@ -78,14 +70,56 @@ const HighlightText = ({ text, highlight }) => {
   );
 };
 
+const mergeCategoryTrees = (existingCategories = [], incomingCategories = []) => {
+  const catMap = new Map();
+
+  const ingest = (cats) => {
+    for (const cat of cats || []) {
+      const catKey = String(cat.name || '').trim().toLowerCase();
+      if (!catKey) continue;
+      if (!catMap.has(catKey)) {
+        catMap.set(catKey, {
+          ...cat,
+          subcategories: [],
+          _subMap: new Map(),
+        });
+      }
+      const targetCat = catMap.get(catKey);
+      for (const sub of cat.subcategories || []) {
+        const subKey = String(sub.name || '').trim().toLowerCase();
+        if (!subKey) continue;
+        if (!targetCat._subMap.has(subKey)) {
+          const subObj = { ...sub, products: [] };
+          targetCat._subMap.set(subKey, subObj);
+          targetCat.subcategories.push(subObj);
+        }
+        const targetSub = targetCat._subMap.get(subKey);
+        if (Array.isArray(sub.products) && sub.products.length > 0) {
+          targetSub.products.push(...sub.products);
+        }
+      }
+    }
+  };
+
+  ingest(existingCategories);
+  ingest(incomingCategories);
+
+  return Array.from(catMap.values()).map(({ _subMap, ...rest }) => rest);
+};
+
 export const PdfCatalogViewer = ({
   initialSearch = '',
   initialCategory = 'ALL',
   initialBrand = 'ALL',
   initialSection = 'ALL',
+  initialCatalogId = '',
+  hideTopSelector = false,
   onBrandSelect,
+  onCategorySelect,
+  onCatalogSelect,
   onSearchChange,
   onSectionChange,
+  onResetAll,
   onCatalogsLoaded,
   onSectionsLoaded,
 }) => {
@@ -109,9 +143,10 @@ export const PdfCatalogViewer = ({
   const [catalogData, setCatalogData] = useState(null);
   const [availableCatalogs, setAvailableCatalogs] = useState([]);
   const [catalogsLoaded, setCatalogsLoaded] = useState(false);
-  const [selectedCatalogId, setSelectedCatalogId] = useState('');
+  const [selectedCatalogId, setSelectedCatalogId] = useState(initialCatalogId || '');
   const [catalogError, setCatalogError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingMorePages, setLoadingMorePages] = useState(false);
   const catalogRequestRef = useRef(0);
   const skipBrandSyncRef = useRef(false);
 
@@ -122,6 +157,11 @@ export const PdfCatalogViewer = ({
   const [searchQuery, setSearchQuery] = useState(initialSearch || '');
   const [catalogSearchInput, setCatalogSearchInput] = useState(initialSearch || '');
   const [sheetSearch, setSheetSearch] = useState(initialSearch || '');
+
+  // Pagination states for fast rendering across 24,000+ PDF items
+  const [sheetPage, setSheetPage] = useState(1);
+  const [leftListLimit, setLeftListLimit] = useState(150);
+  const SHEET_PAGE_SIZE = 100;
 
   // Default to the scrollable Data Sheet view so all PDF data appears immediately in the scrollable section
   const [rightViewMode, setRightViewMode] = useState('sheet');
@@ -150,6 +190,12 @@ export const PdfCatalogViewer = ({
 
   // Sync props when parent updates externally
   useEffect(() => {
+    if (initialCatalogId !== undefined && initialCatalogId !== selectedCatalogId) {
+      setSelectedCatalogId(initialCatalogId || '');
+    }
+  }, [initialCatalogId]);
+
+  useEffect(() => {
     if (skipBrandSyncRef.current) {
       skipBrandSyncRef.current = false;
       return;
@@ -165,11 +211,11 @@ export const PdfCatalogViewer = ({
           return (b && (b === q || b.includes(q) || q.includes(b))) || fn.includes(q) || t.includes(q);
         });
         setSelectedCatalogId(matched ? String(matched._id) : '');
-      } else {
+      } else if (!initialCatalogId) {
         setSelectedCatalogId('');
       }
     }
-  }, [initialBrand, availableCatalogs]);
+  }, [initialBrand, availableCatalogs, initialCatalogId]);
 
   useEffect(() => {
     if (initialSearch !== undefined && initialSearch !== searchQuery) {
@@ -182,8 +228,11 @@ export const PdfCatalogViewer = ({
   useEffect(() => {
     if (initialCategory !== undefined && initialCategory !== activeCategory) {
       setActiveCategory(initialCategory);
+      if (initialCategory && initialCategory !== 'ALL' && !initialCatalogId) {
+        setSelectedCatalogId('');
+      }
     }
-  }, [initialCategory]);
+  }, [initialCategory, initialCatalogId]);
 
   useEffect(() => {
     if (initialSection !== undefined && initialSection !== activeSection) {
@@ -191,81 +240,83 @@ export const PdfCatalogViewer = ({
     }
   }, [initialSection]);
 
-  const fetchPdfCatalogs = async () => {
-    const requestId = ++catalogRequestRef.current;
-    setLoading(true);
-    try {
-      const initialParams = selectedCatalogId
-        ? { catalogId: selectedCatalogId }
-        : {
-            ...(activeBrand !== 'ALL' ? { brand: activeBrand } : {}),
-            ...(activeBrand === 'ALL' && activeCategory !== 'ALL' ? { category: activeCategory } : {}),
-          };
-      const res = await api.get('/pdf-catalog', { params: initialParams });
-      const catalog = res?.data?.categories ? res.data : res?.data || res;
-      if (!Array.isArray(catalog?.categories)) {
-        throw new Error('The public PDF catalog response is invalid.');
-      }
-      if (requestId !== catalogRequestRef.current) return;
+  const buildQueryParams = (extra = {}) => {
+    if (selectedCatalogId) {
+      return { catalogId: selectedCatalogId, ...extra };
+    }
+    return {
+      ...(activeBrand !== 'ALL' ? { brand: activeBrand } : {}),
+      ...(activeBrand === 'ALL' && activeCategory !== 'ALL' ? { category: activeCategory } : {}),
+      ...extra,
+    };
+  };
 
-      const publicCatalogs = Array.isArray(catalog.catalogs) ? catalog.catalogs : [];
-      setAvailableCatalogs(publicCatalogs);
-      if (onCatalogsLoaded) onCatalogsLoaded(publicCatalogs);
-      setCatalogData(catalog);
-      setCatalogError('');
-    } catch (err) {
-      if (requestId === catalogRequestRef.current) {
-        setCatalogError(err.response?.data?.message || err.message || 'Unable to load uploaded PDF catalogs.');
-        console.error('[PdfCatalogViewer Error fetching backend catalog]', err);
+  // Load full catalog data (and stream any remaining pages in background so ALL products are shown)
+  const loadCatalogWithAllPages = async (requestId) => {
+    const isUnfiltered = !selectedCatalogId && activeBrand === 'ALL' && activeCategory === 'ALL';
+    const initialParams = buildQueryParams(isUnfiltered ? { page: 1, limit: 3000 } : {});
+
+    const res = await api.get('/pdf-catalog', { params: initialParams });
+    const catalog = res?.data?.categories ? res.data : res?.data || res;
+    if (!Array.isArray(catalog?.categories)) {
+      throw new Error('The public PDF catalog response is invalid.');
+    }
+    if (requestId !== catalogRequestRef.current) return;
+
+    const publicCatalogs = Array.isArray(catalog.catalogs) ? catalog.catalogs : [];
+    setAvailableCatalogs(publicCatalogs);
+    if (onCatalogsLoaded) onCatalogsLoaded(publicCatalogs);
+    setCatalogData(catalog);
+    setCatalogError('');
+    setCatalogsLoaded(true);
+    setLoading(false);
+
+    // If backend paginated a large unfiltered catalog set, fetch remaining pages seamlessly in background
+    if (catalog.pagination?.hasMore && catalog.pagination.totalPages > 1) {
+      setLoadingMorePages(true);
+      let accumulatedCategories = catalog.categories || [];
+      try {
+        for (let nextPage = 2; nextPage <= catalog.pagination.totalPages; nextPage++) {
+          if (requestId !== catalogRequestRef.current) return;
+          const pageRes = await api.get('/pdf-catalog', {
+            params: buildQueryParams({ page: nextPage, limit: catalog.pagination.limit || 3000 }),
+          });
+          if (requestId !== catalogRequestRef.current) return;
+          const pageCatalog = pageRes?.data?.categories ? pageRes.data : pageRes?.data || pageRes;
+          if (Array.isArray(pageCatalog?.categories) && pageCatalog.categories.length > 0) {
+            accumulatedCategories = mergeCategoryTrees(accumulatedCategories, pageCatalog.categories);
+            setCatalogData((prev) =>
+              prev ? { ...prev, categories: accumulatedCategories } : pageCatalog
+            );
+          }
+        }
+      } catch (bgErr) {
+        console.warn('[Background Catalog Pages Warning]', bgErr.message);
+      } finally {
+        if (requestId === catalogRequestRef.current) {
+          setLoadingMorePages(false);
+        }
       }
-    } finally {
-      if (requestId === catalogRequestRef.current) {
-        setCatalogsLoaded(true);
-        setLoading(false);
-      }
+    } else {
+      setLoadingMorePages(false);
     }
   };
 
   useEffect(() => {
-    fetchPdfCatalogs();
-  }, []);
-
-  useEffect(() => {
-    if (!catalogsLoaded) return undefined;
-
     const requestId = ++catalogRequestRef.current;
-    const params = selectedCatalogId
-      ? { catalogId: selectedCatalogId }
-      : {
-          ...(activeBrand !== 'ALL' ? { brand: activeBrand } : {}),
-          ...(activeBrand === 'ALL' && activeCategory !== 'ALL' ? { category: activeCategory } : {}),
-        };
+    setLoading(true);
+    setLoadingMorePages(false);
 
-    const loadSelectedCatalog = async () => {
-      setLoading(true);
-      try {
-        const res = await api.get('/pdf-catalog', { params });
-        const catalog = res?.data?.categories ? res.data : res?.data || res;
-        if (!Array.isArray(catalog?.categories)) {
-          throw new Error('The selected PDF catalog response is invalid.');
-        }
-        if (requestId === catalogRequestRef.current) {
-          setCatalogData(catalog);
-          setCatalogError('');
-        }
-      } catch (err) {
-        if (requestId === catalogRequestRef.current) {
-          setCatalogError(err.response?.data?.message || err.message || 'Unable to load the selected PDF catalog.');
-          console.error('[PdfCatalogViewer Error loading selected catalog]', err);
-        }
-      } finally {
-        if (requestId === catalogRequestRef.current) setLoading(false);
+    loadCatalogWithAllPages(requestId).catch((err) => {
+      if (requestId === catalogRequestRef.current) {
+        setCatalogError(err.response?.data?.message || err.message || 'Unable to load uploaded PDF catalogs.');
+        console.error('[PdfCatalogViewer Error fetching backend catalog]', err);
+        setCatalogsLoaded(true);
+        setLoading(false);
+        setLoadingMorePages(false);
       }
-    };
-
-    loadSelectedCatalog();
-    return undefined;
-  }, [catalogsLoaded, selectedCatalogId, activeBrand, activeCategory]);
+    });
+  }, [selectedCatalogId, activeBrand, activeCategory]);
 
   // Determine current active brand rule
   const currentBrandRule = useMemo(() => {
@@ -284,98 +335,116 @@ export const PdfCatalogViewer = ({
     );
   }, [activeBrand]);
 
-  // Determine which PDF URL to show on the right side
+  // Determine which PDF URL to show on the right side (syncs to clicked product's PDF!)
   const activePdfInfo = useMemo(() => {
     const available = availableCatalogs.length ? availableCatalogs : (catalogData?.catalogs || []);
     const responseCatalogs = catalogData?.catalogs || [];
+    const filteredCatalogs = responseCatalogs.length ? responseCatalogs : available;
     const brandQuery = activeBrand !== 'ALL' ? activeBrand.toLowerCase().trim() : '';
     const categoryQuery = activeCategory !== 'ALL' ? activeCategory.toLowerCase().trim() : '';
-    const selectedCatalog = selectedCatalogId
-      ? available.find((catalog) => String(catalog._id) === String(selectedCatalogId)) ||
-        responseCatalogs.find((catalog) => String(catalog._id) === String(selectedCatalogId))
-      : null;
-    const filteredCatalogs = responseCatalogs.length ? responseCatalogs : available;
-    const matchedCatalog = filteredCatalogs.find((catalog) => {
-      const brand = (catalog.brand || '').toLowerCase().trim();
-      const title = (catalog.title || '').toLowerCase().trim();
-      const fileName = (catalog.fileName || '').toLowerCase().trim();
-      const category = (catalog.categoryName || '').toLowerCase().trim();
-      const matchesBrand = !brandQuery ||
-        brand === brandQuery ||
-        brand.includes(brandQuery) ||
-        brandQuery.includes(brand) ||
-        title.includes(brandQuery) ||
-        fileName.includes(brandQuery) ||
-        category.includes(brandQuery);
-      const matchesCategory = !categoryQuery || category === categoryQuery || category.includes(categoryQuery) || title.includes(categoryQuery);
-      return matchesBrand && matchesCategory;
-    });
 
-    const makeObj = FOURTEEN_OFFICIAL_MAKES.find(
-      (m) =>
-        m.code.toLowerCase() === activeBrand.toLowerCase() ||
-        m.name.toLowerCase() === activeBrand.toLowerCase() ||
-        (m.code !== 'ALL' && activeBrand.toLowerCase().includes(m.code.toLowerCase()))
-    );
+    // 1. Explicit catalogId selected
+    const selectedCatalog = selectedCatalogId
+      ? filteredCatalogs.find((catalog) => String(catalog._id) === String(selectedCatalogId)) ||
+        available.find((catalog) => String(catalog._id) === String(selectedCatalogId))
+      : null;
+
+    // 2. Backend matchedCatalogIds (authoritative match for brand/category)
+    const matchedIds = Array.isArray(catalogData?.matchedCatalogIds)
+      ? catalogData.matchedCatalogIds.map(String)
+      : null;
+
+    let matchedCatalog = null;
+    if (!selectedCatalog && matchedIds && matchedIds.length > 0) {
+      // If user clicked a specific product, prefer that product's exact PDF if it's in matchedIds
+      if (selectedProduct?.catalogId && matchedIds.includes(String(selectedProduct.catalogId))) {
+        matchedCatalog = filteredCatalogs.find((c) => String(c._id) === String(selectedProduct.catalogId)) || null;
+      }
+      if (!matchedCatalog) {
+        matchedCatalog = filteredCatalogs.find((c) => matchedIds.includes(String(c._id))) || null;
+      }
+    } else if (!selectedCatalog && matchedIds === null) {
+      // Fallback only if matchedCatalogIds not returned
+      matchedCatalog = filteredCatalogs.find((catalog) => {
+        const b = (catalog.brand || '').toLowerCase().trim();
+        const t = (catalog.title || '').toLowerCase().trim();
+        const fn = (catalog.fileName || '').toLowerCase().trim();
+        const c = (catalog.categoryName || '').toLowerCase().trim();
+        const matchesBrand = !brandQuery || b === brandQuery || b.includes(brandQuery) || brandQuery.includes(b) || t.includes(brandQuery) || fn.includes(brandQuery);
+        const matchesCategory = !categoryQuery || c === categoryQuery || c.includes(categoryQuery) || t.includes(categoryQuery);
+        return matchesBrand && matchesCategory;
+      });
+    }
+
+    // 3. When viewing All Brands & All Categories, sync PDF info to the currently selected product's catalog
+    const productCatalog =
+      !selectedCatalog && !brandQuery && !categoryQuery && selectedProduct?.catalogId
+        ? filteredCatalogs.find((c) => String(c._id) === String(selectedProduct.catalogId)) ||
+          available.find((c) => String(c._id) === String(selectedProduct.catalogId))
+        : null;
 
     const catalog =
       selectedCatalog ||
+      productCatalog ||
       matchedCatalog ||
       (!brandQuery && !categoryQuery ? filteredCatalogs[0] || available[0] : null);
 
     const finalUrl = catalog?.fileUrl ? getAssetUrl(catalog.fileUrl) : '';
     const finalTitle =
       catalog?.title ||
-      (brandQuery
-        ? `No PDF Uploaded for ${activeBrand}`
-        : categoryQuery
-        ? `No PDF Uploaded for ${activeCategory}`
-        : 'No Admin PDF Uploaded');
+      (brandQuery || categoryQuery ? 'PDF Not Found' : 'PDF Not Found');
     const finalFileName = catalog?.fileName || '';
 
     return {
       url: finalUrl,
       title: finalTitle,
       fileName: finalFileName,
-      isBrandSpecific: Boolean(brandQuery || categoryQuery),
+      isBrandSpecific: Boolean(brandQuery || categoryQuery || selectedCatalogId),
       catalogId: catalog?._id || null,
       discountPercentage: catalog?.discountPercentage ?? currentBrandRule?.discountPct ?? 48,
+      totalProducts: catalog?.totalProducts || 0,
     };
-  }, [catalogData, availableCatalogs, selectedCatalogId, activeBrand, activeCategory, currentBrandRule]);
+  }, [catalogData, availableCatalogs, selectedCatalogId, activeBrand, activeCategory, currentBrandRule, selectedProduct]);
 
-  // Only expose brands that have an active, public PDF uploaded in the Admin Panel
+  // All 14 Official Makes + any custom brands/catalogs uploaded in Admin Panel
   const adminAvailableBrands = useMemo(() => {
-    if (!availableCatalogs || availableCatalogs.length === 0) return [];
-    const seen = new Map();
-
-    availableCatalogs.forEach((cat) => {
-      const rawBrand = String(cat.brand || '').trim();
-      if (!rawBrand) return;
-      const key = rawBrand.toLowerCase();
-      const matchedMake = FOURTEEN_OFFICIAL_MAKES.find(
-        (m) =>
-          m.code !== 'ALL' &&
-          (m.code.toLowerCase() === key || m.name.toLowerCase() === key)
-      );
-      const entry = {
-        code: matchedMake ? matchedMake.code : rawBrand,
-        name: matchedMake ? matchedMake.name : rawBrand,
-        discountPct: cat.discountPercentage ?? matchedMake?.discountPct ?? 48,
-        totalProducts: cat.totalProducts || 0,
-      };
-      const existing = seen.get(entry.code.toLowerCase());
-      if (!existing || entry.totalProducts > existing.totalProducts) {
-        seen.set(entry.code.toLowerCase(), entry);
-      }
+    const byBrand = new Map();
+    FOURTEEN_OFFICIAL_MAKES.filter((m) => m.code !== 'ALL').forEach((m) => {
+      byBrand.set(m.code.toLowerCase(), {
+        code: m.code,
+        name: m.name,
+        discountPct: m.discountPct,
+        totalProducts: 0,
+        hasPdf: false,
+      });
     });
 
-    const list = Array.from(seen.values());
-    if (list.length === 0) return [];
+    (availableCatalogs || []).forEach((cat) => {
+      const rawBrand = String(cat.brand || '').trim();
+      const label = rawBrand && rawBrand.toLowerCase() !== 'general' ? rawBrand : (cat.title || cat.fileName || 'Custom PDF');
+      const key = label.toLowerCase();
+      const matchedMake = FOURTEEN_OFFICIAL_MAKES.find(
+        (m) => m.code !== 'ALL' && (m.code.toLowerCase() === key || m.name.toLowerCase() === key)
+      );
+      const mapKey = matchedMake ? matchedMake.code.toLowerCase() : key;
+      const existing = byBrand.get(mapKey);
+      byBrand.set(mapKey, {
+        code: matchedMake ? matchedMake.code : label,
+        name: matchedMake ? matchedMake.name : label,
+        discountPct: cat.discountPercentage ?? existing?.discountPct ?? 48,
+        totalProducts: (existing?.totalProducts || 0) + (cat.totalProducts || 0),
+        hasPdf: true,
+      });
+    });
+
+    const list = Array.from(byBrand.values());
+    const uploadedCount = (availableCatalogs || []).length;
     return [
       {
         code: 'ALL',
-        name: `All Brands (${list.length})`,
+        name: `All PDFs (${uploadedCount})`,
         discountPct: 48,
+        hasPdf: uploadedCount > 0,
       },
       ...list,
     ];
@@ -383,18 +452,20 @@ export const PdfCatalogViewer = ({
 
   // Extract products strictly from admin-uploaded PDF catalogs (no hardcoded fallback products)
   const availableProducts = useMemo(() => {
-    if (catalogsLoaded && activeBrand !== 'ALL' && !activePdfInfo.catalogId) {
+    if (catalogsLoaded && catalogData?.pdfFound === false) {
       return [];
     }
     const sourceCategories = catalogData?.categories || [];
     const brandByCatalogId = new Map(
       (catalogData?.catalogs || []).map((catalog) => [String(catalog._id), catalog.brand || ''])
     );
+    const titleByCatalogId = new Map(
+      (catalogData?.catalogs || []).map((catalog) => [String(catalog._id), catalog.title || catalog.fileName || ''])
+    );
     const discountByCatalogId = new Map(
       (catalogData?.catalogs || []).map((catalog) => [String(catalog._id), catalog.discountPercentage])
     );
     const brandQuery = selectedCatalogId || activeBrand === 'ALL' ? '' : activeBrand.toLowerCase().trim();
-    const categoryQuery = selectedCatalogId || activeCategory === 'ALL' ? '' : activeCategory.toLowerCase().trim();
     const query = productLocalSearch.trim().toLowerCase();
     const products = [];
 
@@ -404,8 +475,9 @@ export const PdfCatalogViewer = ({
           const name = String(product.name || '').trim();
           if (!name) return;
 
+          const catalogIdStr = String(product.catalogId || '');
           const brand = String(
-            product.brand || brandByCatalogId.get(String(product.catalogId)) || category.brand || ''
+            product.brand || brandByCatalogId.get(catalogIdStr) || category.brand || ''
           ).trim();
           const categoryName = String(product.categoryName || category.name || '').trim();
           const section = String(product.section || product.subcategoryName || subcategory.name || '').trim();
@@ -415,13 +487,10 @@ export const PdfCatalogViewer = ({
             (brand &&
               (brand.toLowerCase() === brandQuery ||
                 brand.toLowerCase().includes(brandQuery) ||
-                brandQuery.includes(brand.toLowerCase())));
-          const matchesCategory =
-            activeBrand !== 'ALL' ||
-            !categoryQuery ||
-            categoryName.toLowerCase().includes(categoryQuery) ||
-            String(category._id || '').toLowerCase() === categoryQuery;
-          const catalogDisc = discountByCatalogId.get(String(product.catalogId));
+                brandQuery.includes(brand.toLowerCase()))) ||
+            (catalogData?.matchedCatalogIds || []).map(String).includes(catalogIdStr);
+
+          const catalogDisc = discountByCatalogId.get(catalogIdStr);
           const discountPct =
             product.discountPercentage !== undefined && product.discountPercentage !== null
               ? Number(product.discountPercentage)
@@ -441,6 +510,7 @@ export const PdfCatalogViewer = ({
             brand: brand || (activeBrand !== 'ALL' ? activeBrand : ''),
             categoryName,
             section,
+            catalogTitle: titleByCatalogId.get(catalogIdStr) || '',
             dimensions: product.dimensions || '',
             mrp: mrpVal,
             discountPercentage: discountPct,
@@ -451,7 +521,6 @@ export const PdfCatalogViewer = ({
 
           if (
             matchesBrand &&
-            matchesCategory &&
             (!activeSection || activeSection === 'ALL' || activeSection === 'All Sections' || matchesSectionFilter(normalized, activeSection)) &&
             (!query || `${partNumber} ${name} ${normalized.brand} ${normalized.specifications}`.toLowerCase().includes(query))
           ) {
@@ -462,7 +531,7 @@ export const PdfCatalogViewer = ({
     });
 
     return products;
-  }, [catalogData, activeBrand, activeCategory, activeSection, currentBrandRule, productLocalSearch, selectedCatalogId]);
+  }, [catalogData, catalogsLoaded, activeBrand, activeSection, currentBrandRule, productLocalSearch, selectedCatalogId]);
 
   // Filtered products specifically for the Right-Side Master Sheet
   const sheetFilteredProducts = useMemo(() => {
@@ -480,10 +549,34 @@ export const PdfCatalogViewer = ({
     );
   }, [availableProducts, sheetSearch]);
 
+  // Reset pagination when filter/search changes
+  useEffect(() => {
+    setSheetPage(1);
+    setLeftListLimit(150);
+  }, [activeBrand, activeCategory, activeSection, selectedCatalogId, sheetSearch, productLocalSearch]);
+
+  const totalSheetPages = Math.max(1, Math.ceil(sheetFilteredProducts.length / SHEET_PAGE_SIZE));
+  const safeSheetPage = Math.min(sheetPage, totalSheetPages);
+  const paginatedSheetProducts = useMemo(() => {
+    const start = (safeSheetPage - 1) * SHEET_PAGE_SIZE;
+    return sheetFilteredProducts.slice(start, start + SHEET_PAGE_SIZE);
+  }, [sheetFilteredProducts, safeSheetPage]);
+
+  // True whenever Admin has not added any PDF for the selected category/brand/catalog
+  const isPdfNotFound = useMemo(() => {
+    if (!catalogsLoaded || loading) return false;
+    if (availableCatalogs.length === 0) return true;
+    if (catalogData?.pdfFound === false) return true;
+    if ((activeBrand !== 'ALL' || activeCategory !== 'ALL' || selectedCatalogId) && !activePdfInfo.catalogId && availableProducts.length === 0) {
+      return true;
+    }
+    return false;
+  }, [catalogsLoaded, loading, availableCatalogs.length, catalogData?.pdfFound, activeBrand, activeCategory, selectedCatalogId, activePdfInfo.catalogId, availableProducts.length]);
+
   // Set initial selected product when brand changes or list loads
   useEffect(() => {
     if (availableProducts.length > 0) {
-      if (!selectedProduct || !availableProducts.some((p) => p.partNumber === selectedProduct.partNumber)) {
+      if (!selectedProduct || !availableProducts.some((p) => p.partNumber === selectedProduct.partNumber && String(p.catalogId || '') === String(selectedProduct.catalogId || ''))) {
         setSelectedProduct(availableProducts[0]);
         setSelectedProductQty(1);
       }
@@ -498,6 +591,23 @@ export const PdfCatalogViewer = ({
     setSelectedProduct(product);
     setSelectedProductQty(1);
     showToast(`Selected ${product.partNumber} — loaded on the left side`);
+  };
+
+  // Switch view to show ALL products inside the selected product's PDF
+  const handleOpenProductPdf = (catalogIdToOpen) => {
+    if (!catalogIdToOpen) return;
+    const targetCatalog = availableCatalogs.find((c) => String(c._id) === String(catalogIdToOpen));
+    skipBrandSyncRef.current = true;
+    setSelectedCatalogId(String(catalogIdToOpen));
+    setActiveBrand('ALL');
+    setActiveCategory('ALL');
+    setActiveSection('ALL');
+    setSheetSearch('');
+    setProductLocalSearch('');
+    setSheetPage(1);
+    if (onCatalogSelect) onCatalogSelect(String(catalogIdToOpen), targetCatalog);
+    if (onSearchChange) onSearchChange('');
+    showToast(`Showing all products from "${targetCatalog?.title || 'Selected PDF'}"`);
   };
 
   // Cart Add Handler - dispatches to global CartContext
@@ -882,9 +992,27 @@ export const PdfCatalogViewer = ({
   const lineTax = roundGstAmount(lineSubtotal * 0.18);
   const lineGrandTotal = roundGstAmount(lineSubtotal + lineTax);
 
+  const handleResetFiltersInternal = () => {
+    setCatalogSearchInput('');
+    handleCatalogButtonClick('ALL');
+    setSheetSearch('');
+    if (onSearchChange) onSearchChange('');
+    if (onResetAll) onResetAll();
+  };
+
+  const activeSelectionLabel =
+    selectedCatalogId
+      ? availableCatalogs.find((c) => String(c._id) === String(selectedCatalogId))?.title || 'Selected PDF'
+      : activeBrand && activeBrand !== 'ALL'
+      ? activeBrand
+      : activeCategory && activeCategory !== 'ALL'
+      ? INDUSTRIAL_CATEGORIES.find((c) => c.id.toLowerCase() === activeCategory.toLowerCase())?.name || activeCategory
+      : 'All Products';
+
   return (
     <div className="space-y-6">
-      {/* 1. BRAND & PDF SELECTION BUTTONS (Clicking any button loads that PDF's data & sections) */}
+      {/* 1. BRAND, CATEGORY & PDF SELECTION BUTTONS (Shown when standalone, hidden when ServicesPage renders unified selector) */}
+      {!hideTopSelector && (
       <section className="bg-[#1a2d5e] rounded-3xl p-5 sm:p-6 border border-blue-900/60 shadow-xl space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
@@ -894,7 +1022,7 @@ export const PdfCatalogViewer = ({
             </h2>
           </div>
           <span className="text-xs text-blue-200 font-mono truncate">
-            {activePdfInfo.fileName || activeBrand}
+            {activePdfInfo.fileName || activeSelectionLabel}
           </span>
         </div>
 
@@ -932,15 +1060,10 @@ export const PdfCatalogViewer = ({
               <Search className="w-4 h-4" />
               <span>Search</span>
             </button>
-            {(activeBrand !== 'ALL' || activeCategory !== 'ALL' || activeSection !== 'ALL' || sheetSearch || catalogSearchInput) && (
+            {(activeBrand !== 'ALL' || activeCategory !== 'ALL' || activeSection !== 'ALL' || selectedCatalogId || sheetSearch || catalogSearchInput) && (
               <button
                 type="button"
-                onClick={() => {
-                  setCatalogSearchInput('');
-                  handleCatalogButtonClick('ALL');
-                  setSheetSearch('');
-                  if (onSearchChange) onSearchChange('');
-                }}
+                onClick={handleResetFiltersInternal}
                 className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 border border-white/15 font-bold text-xs transition-all cursor-pointer"
                 title="Reset all filters"
               >
@@ -957,47 +1080,74 @@ export const PdfCatalogViewer = ({
           </p>
         )}
 
-        {/* Brand Selection Grid — Only Brands Uploaded & Active in Admin Panel */}
+        {/* Brand Selection Grid */}
         <div className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-black uppercase tracking-wider text-blue-200">
-              Official Brands &amp; Wholesale Discounts (Admin Published):
+              Official Brands &amp; Wholesale Discounts:
             </span>
           </div>
-          {adminAvailableBrands.length === 0 && catalogsLoaded ? (
-            <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-xs font-semibold text-blue-100">
-              No PDF catalogs have been added in Admin Panel yet. Only active PDFs uploaded in Admin Panel will appear here.
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-              {adminAvailableBrands.map((make) => {
-                const isSelected = activeBrand.toLowerCase() === make.code.toLowerCase();
-                return (
-                  <button
-                    key={make.code}
-                    type="button"
-                    onClick={() => handleCatalogButtonClick(make.code)}
-                    className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center justify-between gap-1.5 cursor-pointer text-left ${
-                      isSelected
-                        ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300'
-                        : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
-                    }`}
-                  >
-                    <span className="truncate">{make.name}</span>
-                    {make.code !== 'ALL' && make.discountPct !== undefined && (
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded font-black shrink-0 whitespace-nowrap ${
-                          isSelected ? 'bg-slate-950 text-amber-400' : 'bg-amber-400/20 text-amber-300'
-                        }`}
-                      >
-                        {make.discountPct}% OFF
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {adminAvailableBrands.map((make) => {
+              const isSelected = !selectedCatalogId && activeBrand.toLowerCase() === make.code.toLowerCase();
+              return (
+                <button
+                  key={make.code}
+                  type="button"
+                  onClick={() => handleCatalogButtonClick(make.code)}
+                  className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center justify-between gap-1.5 cursor-pointer text-left ${
+                    isSelected
+                      ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300'
+                      : 'bg-white/10 hover:bg-white/20 text-white border border-white/15'
+                  }`}
+                >
+                  <span className="truncate">{make.name}</span>
+                  {make.code !== 'ALL' && make.discountPct !== undefined && (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-black shrink-0 whitespace-nowrap ${
+                        isSelected ? 'bg-slate-950 text-amber-400' : 'bg-amber-400/20 text-amber-300'
+                      }`}
+                    >
+                      {make.discountPct}% OFF
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Category Shortcuts Row */}
+        <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[11px] font-bold text-blue-200 uppercase tracking-wider flex items-center gap-1.5 mr-1">
+            <Layers className="w-3.5 h-3.5 text-amber-400" />
+            <span>Product Categories:</span>
+          </span>
+          {INDUSTRIAL_CATEGORIES.map((cat) => {
+            const isCatActive = activeCategory.toLowerCase() === cat.id.toLowerCase();
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  skipBrandSyncRef.current = true;
+                  setSelectedCatalogId('');
+                  setActiveBrand('ALL');
+                  setActiveCategory(cat.id);
+                  setActiveSection('ALL');
+                  if (onCategorySelect) onCategorySelect(cat.id);
+                  if (onBrandSelect) onBrandSelect('ALL');
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                  isCatActive
+                    ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
+                    : 'bg-white/5 hover:bg-white/15 text-slate-200 border border-white/10'
+                }`}
+              >
+                {cat.name}
+              </button>
+            );
+          })}
         </div>
 
         {/* Dynamic Sections Bar inside the Catalog Box — Shows sections of the clicked PDF / Brand */}
@@ -1033,6 +1183,7 @@ export const PdfCatalogViewer = ({
           </div>
         )}
       </section>
+      )}
 
       {/* 2-COLUMN MAIN LAYOUT:
           LEFT: Selected Product with "Add to Cart" Option + Category Products
@@ -1154,11 +1305,30 @@ export const PdfCatalogViewer = ({
                   </div>
                 </div>
               ) : (
-                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-center text-xs font-semibold text-slate-500">
-                  {activeBrand && activeBrand !== 'ALL'
-                    ? `No PDF has been uploaded by Admin for ${activeBrand} yet.`
-                    : 'No admin-uploaded PDF catalog is available yet.'}
+                <div className="bg-rose-50 rounded-2xl p-4 border border-rose-200 text-center space-y-2">
+                  <AlertCircle className="w-6 h-6 text-rose-600 mx-auto" />
+                  <p className="text-sm font-black text-rose-900">PDF Not Found</p>
+                  <p className="text-xs font-medium text-rose-700">
+                    {isPdfNotFound
+                      ? `No PDF has been added in the Admin Panel for "${activeSelectionLabel}" yet.`
+                      : 'No products found for this filter.'}
+                  </p>
                 </div>
+              )}
+
+              {/* Button to show ALL products inside the clicked product's PDF */}
+              {selectedProduct?.catalogId && String(selectedCatalogId) !== String(selectedProduct.catalogId) && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenProductPdf(selectedProduct.catalogId)}
+                  className="w-full py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-black text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+                >
+                  <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <span className="truncate">
+                    Show All Products in {selectedProduct.catalogTitle || selectedProduct.brand || 'This'} PDF
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
               )}
 
               {/* Quantity Selector & ADD TO CART Button (Requirement 4) */}
@@ -1287,89 +1457,107 @@ export const PdfCatalogViewer = ({
             {/* Scrollable list of products */}
             <div className="max-h-[360px] overflow-y-auto space-y-2.5 pr-1 scrollbar-thin">
               {availableProducts.length === 0 ? (
-                <div className="text-center py-8 text-xs text-slate-400">
-                  No products found matching filter.
+                <div className="text-center py-8 space-y-1">
+                  <p className="text-xs font-black text-rose-600">
+                    {isPdfNotFound ? 'PDF Not Found' : 'No products found matching filter.'}
+                  </p>
+                  {isPdfNotFound && (
+                    <p className="text-[11px] text-slate-500">
+                      No PDF has been added on the Admin side for {activeSelectionLabel}.
+                    </p>
+                  )}
                 </div>
               ) : (
-                availableProducts.map((p) => {
-                  const isSelected = selectedProduct?.partNumber === p.partNumber;
-                  return (
-                    <div
-                      key={p.partNumber}
-                      onClick={() => handleSelectProduct(p)}
-                      className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 group ${
-                        isSelected
-                          ? 'border-primary bg-blue-50/70 shadow-sm ring-1 ring-primary/30'
-                          : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 overflow-hidden">
-                        <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 p-1 shrink-0 overflow-hidden">
-                          <img
-                            src={p.image || currentBrandRule.image || FALLBACK_IMAGE}
-                            alt={p.name}
-                            className="w-full h-full object-contain"
-                            onError={(e) => {
-                              e.target.onerror = null;
-                              e.target.src = FALLBACK_IMAGE;
-                            }}
-                          />
+                <>
+                  {availableProducts.slice(0, leftListLimit).map((p, idx) => {
+                    const isSelected = selectedProduct?.partNumber === p.partNumber && String(selectedProduct?.catalogId || '') === String(p.catalogId || '');
+                    return (
+                      <div
+                        key={`${p.catalogId || 'cat'}-${p.partNumber}-${idx}`}
+                        onClick={() => handleSelectProduct(p)}
+                        className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 group ${
+                          isSelected
+                            ? 'border-primary bg-blue-50/70 shadow-sm ring-1 ring-primary/30'
+                            : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 p-1 shrink-0 overflow-hidden">
+                            <img
+                              src={p.image || currentBrandRule.image || FALLBACK_IMAGE}
+                              alt={p.name}
+                              className="w-full h-full object-contain"
+                              onError={(e) => {
+                                e.target.onerror = null;
+                                e.target.src = FALLBACK_IMAGE;
+                              }}
+                            />
+                          </div>
+                          <div className="truncate">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-extrabold text-xs text-navy group-hover:text-primary transition-colors">
+                                {p.partNumber}
+                              </span>
+                              <span className="text-[10px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.2 rounded">
+                                {p.discountPercentage}% OFF
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 truncate">{p.name}</p>
+                          </div>
                         </div>
-                        <div className="truncate">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-extrabold text-xs text-navy group-hover:text-primary transition-colors">
-                              {p.partNumber}
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="text-right mr-1">
+                            <span className="text-xs font-black text-navy block font-mono">
+                              {formatCurrency(p.wholesalePrice)}
                             </span>
-                            <span className="text-[10px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.2 rounded">
-                              {p.discountPercentage}% OFF
+                            <span className="text-[10px] text-slate-400 line-through">
+                              {formatCurrency(p.mrp)}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 truncate">{p.name}</p>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAddToCart(p, 1);
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl bg-primary hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
+                            title="Add 1 to Cart"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Add</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedProduct(p);
+                              setSelectedProductForQuote(p);
+                              setOrderQuantity(1);
+                              setIsOrderModalOpen(true);
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
+                            title="Generate Quotation for this item"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-slate-950" />
+                            <span className="hidden sm:inline">Quote</span>
+                          </button>
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="text-right mr-1">
-                          <span className="text-xs font-black text-navy block font-mono">
-                            {formatCurrency(p.wholesalePrice)}
-                          </span>
-                          <span className="text-[10px] text-slate-400 line-through">
-                            {formatCurrency(p.mrp)}
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleAddToCart(p, 1);
-                          }}
-                          className="px-2.5 py-1.5 rounded-xl bg-primary hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
-                          title="Add 1 to Cart"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Add</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedProduct(p);
-                            setSelectedProductForQuote(p);
-                            setOrderQuantity(1);
-                            setIsOrderModalOpen(true);
-                          }}
-                          className="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
-                          title="Generate Quotation for this item"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-slate-950" />
-                          <span className="hidden sm:inline">Quote</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                  {availableProducts.length > leftListLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setLeftListLimit((prev) => prev + 150)}
+                      className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Load More Products ({availableProducts.length - leftListLimit} remaining)
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -1582,7 +1770,13 @@ export const PdfCatalogViewer = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                {loadingMorePages && (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-primary bg-blue-50 px-2.5 py-1.5 rounded-xl border border-blue-200">
+                    <Spinner size="xs" />
+                    <span>Loading all PDF items...</span>
+                  </span>
+                )}
                 <span className="text-xs font-bold text-slate-700 font-mono bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-2xs">
                   {sheetFilteredProducts.length} Product{sheetFilteredProducts.length !== 1 ? 's' : ''} in Catalog
                 </span>
@@ -1595,10 +1789,19 @@ export const PdfCatalogViewer = ({
                 {/* Information Header Banner */}
                 <div className="bg-blue-50/90 p-2.5 px-4 border-b border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <span className="font-extrabold text-blue-900 flex items-center gap-1.5">
-                    <MousePointerClick className="w-4 h-4 text-amber-500 animate-bounce shrink-0" />
-                    <span>Click ANY row to load on Left Side or click "+ Add" to add to cart:</span>
+                    <Eye className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span>Click ANY row to load on Left Side or click &quot;+ Add&quot; to add to cart:</span>
                   </span>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    {selectedCatalogId && (
+                      <button
+                        type="button"
+                        onClick={handleResetFiltersInternal}
+                        className="text-[10px] font-black uppercase tracking-wider bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-0.5 rounded-full shadow-xs cursor-pointer"
+                      >
+                        Show All PDFs
+                      </button>
+                    )}
                     {activeSection && activeSection !== 'ALL' && activeSection !== 'All Sections' && (
                       <span className="text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full shadow-xs">
                         {activeSection}
@@ -1615,22 +1818,51 @@ export const PdfCatalogViewer = ({
                   className="overflow-y-auto overflow-x-hidden max-h-[720px] select-text bg-white"
                   style={{ scrollbarWidth: 'thin', scrollbarColor: '#94a3b8 #f1f5f9' }}
                 >
+                  {loading && availableProducts.length === 0 ? (
+                    <div className="py-20 flex flex-col items-center justify-center gap-3 text-xs text-slate-500">
+                      <Spinner size="md" />
+                      <span className="font-bold">Loading products from Admin PDFs...</span>
+                    </div>
+                  ) : isPdfNotFound ? (
+                    <div className="py-16 px-6 text-center space-y-4">
+                      <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                        <AlertCircle className="w-7 h-7" />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="text-lg font-black text-rose-900">PDF Not Found</h4>
+                        <p className="text-xs text-slate-600 max-w-md mx-auto">
+                          No PDF has been added on the Admin side for{' '}
+                          <span className="font-bold text-navy">{activeSelectionLabel}</span> yet.
+                        </p>
+                      </div>
+                      {availableCatalogs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleResetFiltersInternal}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-blue-700 text-white text-xs font-black shadow-sm cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>View Available Admin PDFs</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                  <>
                   {/* Mobile & Narrow Screen Card View (< md) - Zero Horizontal Scroll */}
                   <div className="md:hidden divide-y divide-slate-100">
-                    {sheetFilteredProducts.length === 0 ? (
+                    {paginatedSheetProducts.length === 0 ? (
                       <div className="py-12 px-4 text-center text-xs text-slate-400">
                         {sheetSearch
                           ? `No products match "${sheetSearch}" in admin-uploaded PDFs.`
-                          : activeBrand && activeBrand !== 'ALL'
-                          ? `No PDF uploaded in Admin Panel for ${activeBrand}. Only PDFs added in Admin Panel will show here.`
-                          : 'No PDF catalogs uploaded in Admin Panel yet. Only PDFs added in Admin Panel will show here.'}
+                          : 'No products found for this filter.'}
                       </div>
                     ) : (
-                      sheetFilteredProducts.map((p, idx) => {
-                        const isSelected = selectedProduct?.partNumber === p.partNumber;
+                      paginatedSheetProducts.map((p, idx) => {
+                        const rowNum = (safeSheetPage - 1) * SHEET_PAGE_SIZE + idx + 1;
+                        const isSelected = selectedProduct?.partNumber === p.partNumber && String(selectedProduct?.catalogId || '') === String(p.catalogId || '');
                         return (
                           <div
-                            key={`sheet-card-${p.partNumber}-${idx}`}
+                            key={`sheet-card-${p.catalogId || 'cat'}-${p.partNumber}-${rowNum}`}
                             onClick={() => handleSelectProduct(p)}
                             className={`p-3.5 space-y-2 cursor-pointer transition-all ${
                               isSelected
@@ -1641,7 +1873,7 @@ export const PdfCatalogViewer = ({
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-[10px] font-mono text-slate-400">#{idx + 1}</span>
+                                  <span className="text-[10px] font-mono text-slate-400">#{rowNum}</span>
                                   <span className={`font-mono font-black text-xs break-all ${isSelected ? 'text-primary' : 'text-slate-900'}`}>
                                     <HighlightText text={p.partNumber} highlight={sheetSearch} />
                                   </span>
@@ -1710,9 +1942,9 @@ export const PdfCatalogViewer = ({
                     {/* Sticky Table Header */}
                     <thead className="sticky top-0 bg-slate-100 text-slate-700 uppercase text-[10px] font-black tracking-wider border-b border-slate-200 z-10 shadow-sm">
                       <tr>
-                        <th className="py-3 px-2 w-[5%] text-center">#</th>
+                        <th className="py-3 px-2 w-[6%] text-center">#</th>
                         <th className="py-3 px-2.5 w-[20%]">Part Number</th>
-                        <th className="py-3 px-2.5 w-[31%]">Product &amp; Specs</th>
+                        <th className="py-3 px-2.5 w-[30%]">Product &amp; Specs</th>
                         <th className="py-3 px-2 w-[10%] text-right">MRP</th>
                         <th className="py-3 px-1.5 w-[9%] text-center">Disc.</th>
                         <th className="py-3 px-2 w-[11%] text-right">Rate</th>
@@ -1721,22 +1953,21 @@ export const PdfCatalogViewer = ({
                     </thead>
 
                     <tbody className="divide-y divide-slate-100 font-sans bg-white">
-                      {sheetFilteredProducts.length === 0 ? (
+                      {paginatedSheetProducts.length === 0 ? (
                         <tr>
                           <td colSpan="7" className="py-16 text-center text-slate-400">
                             {sheetSearch
                               ? `No products match "${sheetSearch}" in admin-uploaded PDFs.`
-                              : activeBrand && activeBrand !== 'ALL'
-                              ? `No PDF uploaded in Admin Panel for ${activeBrand}. Only PDFs added in Admin Panel will show here.`
-                              : 'No PDF catalogs uploaded in Admin Panel yet. Only PDFs added in Admin Panel will show here.'}
+                              : 'No products found for this filter.'}
                           </td>
                         </tr>
                       ) : (
-                        sheetFilteredProducts.map((p, idx) => {
-                          const isSelected = selectedProduct?.partNumber === p.partNumber;
+                        paginatedSheetProducts.map((p, idx) => {
+                          const rowNum = (safeSheetPage - 1) * SHEET_PAGE_SIZE + idx + 1;
+                          const isSelected = selectedProduct?.partNumber === p.partNumber && String(selectedProduct?.catalogId || '') === String(p.catalogId || '');
                           return (
                             <tr
-                              key={`sheet-row-${p.partNumber}-${idx}`}
+                              key={`sheet-row-${p.catalogId || 'cat'}-${p.partNumber}-${rowNum}`}
                               onClick={() => handleSelectProduct(p)}
                               className={`group cursor-pointer transition-all duration-150 ${
                                 isSelected
@@ -1746,7 +1977,7 @@ export const PdfCatalogViewer = ({
                             >
                               {/* S.No */}
                               <td className="py-3 px-2 text-center font-mono text-[11px] text-slate-400 align-top">
-                                {idx + 1}
+                                {rowNum}
                               </td>
 
                               {/* Part Number with Brand & Section */}
@@ -1833,7 +2064,38 @@ export const PdfCatalogViewer = ({
                       )}
                     </tbody>
                   </table>
+                  </>
+                  )}
                 </div>
+
+                {/* Pagination Bar + Footer Summary Bar */}
+                {totalSheetPages > 1 && !isPdfNotFound && (
+                  <div className="px-4 py-2.5 bg-slate-100/80 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-mono text-slate-600 font-semibold">
+                      Page {safeSheetPage} of {totalSheetPages} • Showing {(safeSheetPage - 1) * SHEET_PAGE_SIZE + 1}–{Math.min(safeSheetPage * SHEET_PAGE_SIZE, sheetFilteredProducts.length)} of {sheetFilteredProducts.length}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safeSheetPage <= 1}
+                        onClick={() => setSheetPage((p) => Math.max(1, p - 1))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold disabled:opacity-40 cursor-pointer hover:bg-slate-50"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span>Prev</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safeSheetPage >= totalSheetPages}
+                        onClick={() => setSheetPage((p) => Math.min(totalSheetPages, p + 1))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold disabled:opacity-40 cursor-pointer hover:bg-slate-50"
+                      >
+                        <span>Next</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Table Footer Summary Bar in Light Theme */}
                 <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
@@ -1842,15 +2104,15 @@ export const PdfCatalogViewer = ({
                     <span>Official Manufacturer B2B Wholesale Schedule • All Prices Subject to 18% GST</span>
                   </div>
                   <div className="font-mono text-primary font-bold">
-                    Showing {sheetFilteredProducts.length} of {availableProducts.length} Items
+                    Total {sheetFilteredProducts.length} Item{sheetFilteredProducts.length !== 1 ? 's' : ''}
                   </div>
                 </div>
               </div>
             )}
 
-            {/* VIEW 2: ORIGINAL PDF DOCUMENT (CANVAS VIEWER) */}
+            {/* VIEW 2: ORIGINAL PDF DOCUMENT (CANVAS VIEWER - VIEW ONLY, NO DOWNLOAD) */}
             {rightViewMode === 'canvas' && (
-              activePdfInfo.url ? (
+              !isPdfNotFound && activePdfInfo.url ? (
                 <InteractivePdfDocumentViewer
                   pdfUrl={activePdfInfo.url}
                   title={activePdfInfo.title}
@@ -1867,8 +2129,16 @@ export const PdfCatalogViewer = ({
                   discountPercentage={activePdfInfo.discountPercentage ?? currentBrandRule?.discountPct ?? 48}
                 />
               ) : (
-                <div className="flex-1 flex items-center justify-center p-8 text-sm font-semibold text-slate-500">
-                  No admin-uploaded PDF is available for this selection.
+                <div className="flex-1 flex flex-col items-center justify-center p-12 text-center space-y-3 bg-slate-50">
+                  <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                    <AlertCircle className="w-6 h-6" />
+                  </div>
+                  <p className="text-base font-black text-rose-900">PDF Not Found</p>
+                  <p className="text-xs text-slate-600 max-w-sm">
+                    {isPdfNotFound
+                      ? `No PDF has been added on the Admin side for "${activeSelectionLabel}".`
+                      : 'This catalog PDF file is not available for preview.'}
+                  </p>
                 </div>
               )
             )}

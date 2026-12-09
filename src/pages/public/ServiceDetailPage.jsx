@@ -23,8 +23,6 @@ import {
   Layers,
   Eye,
   CheckCircle2,
-  ExternalLink,
-  Download,
   Maximize2,
   Columns,
   Package,
@@ -143,6 +141,7 @@ export const ServiceDetailPage = () => {
   const [selectedPdfItem, setSelectedPdfItem] = useState(null);
   const [pdfSearchQuery, setPdfSearchQuery] = useState('');
   const [pdfViewMode, setPdfViewMode] = useState('sheet'); // 'sheet' | 'split' | 'pdf_only' | 'products_only'
+  const [pdfDisplayLimit, setPdfDisplayLimit] = useState(150);
   const [isPdfProductModalOpen, setIsPdfProductModalOpen] = useState(false);
 
   // Directly sets any clicked product from the PDF catalog as the main service displayed on page
@@ -220,9 +219,18 @@ export const ServiceDetailPage = () => {
 
   useEffect(() => {
     const fetchCatalog = async () => {
+      if (!service) return;
       setPdfLoading(true);
       try {
-        const res = await api.get('/pdf-catalog');
+        const params = {};
+        if (service.catalogId) {
+          params.catalogId = service.catalogId;
+        } else if (service.brand && service.brand !== 'Balumuni OEM Certified') {
+          params.brand = service.brand;
+        } else if (service.category?.name) {
+          params.category = service.category.name;
+        }
+        const res = await api.get('/pdf-catalog', { params });
         const catData = res?.data?.categories ? res.data : (res?.data?.data || res?.data);
         if (catData) {
           setPdfCatalog(catData);
@@ -318,38 +326,53 @@ export const ServiceDetailPage = () => {
           let foundSub = null;
           let pdfUrl = '';
 
-          // 1. Try server PDF catalog response
+          // 1. Try direct server PDF product lookup across all active admin PDFs
           try {
-            const catRes = await contentService.getPdfCatalog();
-            const catData = catRes?.data?.categories ? catRes.data : (catRes?.data?.data || catRes?.data);
-            if (catData?.categories) {
-              pdfUrl = catData.fileUrl || pdfUrl;
-              for (const c of catData.categories) {
-                for (const s of c.subcategories || []) {
-                  for (const p of s.products || []) {
-                    const pPart = (p.partNumber || '').trim().toLowerCase();
-                    const pPartNoSpace = pPart.replace(/[\s\-_.]+/g, '');
-                    const pName = (p.name || '').trim().toLowerCase();
+            const prodRes = await contentService.getPdfProduct(identifier);
+            if (prodRes?.success && prodRes?.data) {
+              found = prodRes.data;
+              foundCat = { name: found.categoryName || 'Industrial Catalog' };
+              foundSub = { name: found.subcategoryName || found.section || 'Catalog Items' };
+              pdfUrl = found.pdfUrl || '';
+            }
+          } catch (directErr) {
+            // Fallback to general catalog scan
+          }
 
-                    if (
-                      pPart === cleanId ||
-                      pPartNoSpace === cleanNoSpace ||
-                      pName === cleanId ||
-                      pName.includes(cleanId)
-                    ) {
-                      found = p;
-                      foundCat = c;
-                      foundSub = s;
-                      break;
+          // 1b. Try server PDF catalog response if direct lookup missed
+          if (!found) {
+            try {
+              const catRes = await contentService.getPdfCatalog({ page: 1, limit: 3000 });
+              const catData = catRes?.data?.categories ? catRes.data : (catRes?.data?.data || catRes?.data);
+              if (catData?.categories) {
+                pdfUrl = catData.fileUrl || pdfUrl;
+                for (const c of catData.categories) {
+                  for (const s of c.subcategories || []) {
+                    for (const p of s.products || []) {
+                      const pPart = (p.partNumber || '').trim().toLowerCase();
+                      const pPartNoSpace = pPart.replace(/[\s\-_.]+/g, '');
+                      const pName = (p.name || '').trim().toLowerCase();
+
+                      if (
+                        pPart === cleanId ||
+                        pPartNoSpace === cleanNoSpace ||
+                        pName === cleanId ||
+                        pName.includes(cleanId)
+                      ) {
+                        found = p;
+                        foundCat = c;
+                        foundSub = s;
+                        break;
+                      }
                     }
+                    if (found) break;
                   }
                   if (found) break;
                 }
-                if (found) break;
               }
+            } catch (pdfLookupErr) {
+              console.warn('[PDF Catalog Direct Fallback Error]', pdfLookupErr.message);
             }
-          } catch (pdfLookupErr) {
-            console.warn('[PDF Catalog Direct Fallback Error]', pdfLookupErr.message);
           }
 
           // 2. If not found, search in comprehensive pixBeltsData (1,290 real sizes)
@@ -493,7 +516,8 @@ export const ServiceDetailPage = () => {
               inStock: found.inStock !== false,
               isActive: true,
               isFromPdfCatalog: true,
-              pdfUrl,
+              catalogId: found.catalogId || null,
+              pdfUrl: found.pdfUrl || pdfUrl || '',
               packages: [
                 {
                   _id: 'standard-wholesale-pack',
@@ -1424,6 +1448,21 @@ export const ServiceDetailPage = () => {
           ? catalogAllProducts
           : allCurrentProducts;
 
+        if (!pdfLoading && (pdfCatalog?.pdfFound === false || (!activePdfUrl && catalogAllProducts.length === 0))) {
+          return (
+            <div className="bg-white rounded-3xl p-8 border border-rose-200 shadow-sm text-center space-y-3">
+              <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
+              <h3 className="text-lg font-black text-rose-900">PDF Not Found</h3>
+              <p className="text-xs text-slate-600 max-w-md mx-auto">
+                No PDF catalog has been added on the Admin side for{' '}
+                <span className="font-bold text-navy">{service?.category?.name || service?.brand || 'this product'}</span> yet.
+              </p>
+            </div>
+          );
+        }
+
+        const visiblePdfProducts = filteredProducts.slice(0, pdfDisplayLimit);
+
         return (
           <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/90 shadow-xl space-y-6">
             {/* Header & Controls Bar */}
@@ -1595,7 +1634,7 @@ export const ServiceDetailPage = () => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 font-medium">
-                        {filteredProducts.map((prod, pIdx) => {
+                        {visiblePdfProducts.map((prod, pIdx) => {
                           const isItemSelected = selectedPdfItem?.partNumber === prod.partNumber;
                           return (
                             <tr
@@ -1678,14 +1717,25 @@ export const ServiceDetailPage = () => {
                     </table>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <span className="font-semibold flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-amber-500" />
                       <span>All rows and data inside this PDF are clickable. Click any product to view its complete specifications and wholesale pricing.</span>
                     </span>
-                    <span className="font-bold text-primary">
-                      {filteredProducts.length} items in catalog
-                    </span>
+                    <div className="flex items-center gap-3">
+                      {filteredProducts.length > pdfDisplayLimit && (
+                        <button
+                          type="button"
+                          onClick={() => setPdfDisplayLimit((prev) => prev + 200)}
+                          className="px-3 py-1 rounded-lg bg-primary text-white font-bold text-xs cursor-pointer hover:bg-blue-700"
+                        >
+                          Load More ({filteredProducts.length - pdfDisplayLimit} remaining)
+                        </button>
+                      )}
+                      <span className="font-bold text-primary">
+                        Showing {visiblePdfProducts.length} of {filteredProducts.length} items in catalog
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}

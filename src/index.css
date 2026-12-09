@@ -263,6 +263,11 @@
     color-adjust: exact !important;
   }
 
+  .no-pdf-print,
+  .no-pdf-print * {
+    display: none !important;
+  }
+
   .balumuni-printable-doc {
     width: 100% !important;
     max-width: 100% !important;

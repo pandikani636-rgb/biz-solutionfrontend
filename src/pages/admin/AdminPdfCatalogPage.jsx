@@ -282,7 +282,7 @@ export const AdminPdfCatalogPage = () => {
         setCatalogTitle('');
         setUploadBrand('');
         setUploadDiscount('48');
-        setUploadIsAdminOnly(false);
+        setUploadIsAdminOnly(activeMainTab === 'ADMIN_ONLY');
         setSelectedUploadCategory('');
         setSelectedCatalogFilter('ALL');
         fetchCatalogs('ALL');
@@ -340,7 +340,7 @@ export const AdminPdfCatalogPage = () => {
             setCatalogTitle('');
             setUploadBrand('');
             setUploadDiscount('48');
-            setUploadIsAdminOnly(false);
+            setUploadIsAdminOnly(activeMainTab === 'ADMIN_ONLY');
             setSelectedUploadCategory('');
             setSelectedCatalogFilter('ALL');
             fetchCatalogs('ALL');

@@ -3,15 +3,10 @@ import { useSearchParams, Link } from 'react-router-dom';
 import {
   Search,
   RotateCcw,
-  Sparkles,
   Tag,
-  Truck,
-  ShieldCheck,
-  FileSpreadsheet,
   Layers,
-  ChevronRight,
-  Filter,
   FolderOpen,
+  FileText,
 } from 'lucide-react';
 import { useSite } from '../../context/SiteContext';
 import { Button } from '../../components/common/Button';
@@ -20,12 +15,11 @@ import { PdfCatalogViewer } from '../../components/common/PdfCatalogViewer';
 import {
   FOURTEEN_OFFICIAL_MAKES,
   INDUSTRIAL_CATEGORIES,
-  getSectionsForBrandOrCategory,
 } from '../../utils/officialBrandsData';
 
 export const ServicesPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { categories, settings } = useSite();
+  const { categories } = useSite();
 
   const resolveBrandFromQuery = (q) => {
     const clean = (q || '').trim().toLowerCase();
@@ -53,6 +47,7 @@ export const ServicesPage = () => {
   );
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'ALL');
   const [selectedSection, setSelectedSection] = useState('ALL');
+  const [selectedCatalogId, setSelectedCatalogId] = useState(searchParams.get('catalogId') || '');
   const [activeCatalogs, setActiveCatalogs] = useState([]);
   const [activeCatalogSections, setActiveCatalogSections] = useState([]);
 
@@ -61,14 +56,27 @@ export const ServicesPage = () => {
     const brandParam = searchParams.get('brand');
     const searchParam = searchParams.get('search');
     const categoryParam = searchParams.get('category');
+    const catalogParam = searchParams.get('catalogId');
 
-    if (brandParam) {
+    if (catalogParam) {
+      setSelectedCatalogId(catalogParam);
+      setSelectedBrand('ALL');
+      setSelectedCategory('ALL');
+      setSearch('');
+    } else if (brandParam) {
+      setSelectedCatalogId('');
       setSelectedBrand(brandParam);
       setSelectedCategory('ALL');
+      setSearch('');
+    } else if (categoryParam) {
+      setSelectedCatalogId('');
+      setSelectedBrand('ALL');
+      setSelectedCategory(categoryParam);
       setSearch('');
     } else if (searchParam) {
       const matched = resolveBrandFromQuery(searchParam);
       if (matched) {
+        setSelectedCatalogId('');
         setSelectedBrand(matched.code);
         setSelectedCategory('ALL');
         setSearch('');
@@ -76,68 +84,83 @@ export const ServicesPage = () => {
         setSearch(searchParam);
       }
     }
-    if (categoryParam) setSelectedCategory(categoryParam);
   }, [searchParams]);
 
-  // Only show brands that actually have an active public PDF uploaded in the Admin Panel
-  const adminAvailableMakes = useMemo(() => {
-    if (!activeCatalogs || activeCatalogs.length === 0) return [];
-    const seen = new Map();
-    activeCatalogs.forEach((cat) => {
+  // All 14 Official Makes + any custom brands uploaded in Admin Panel (all clickable!)
+  const allMakesList = useMemo(() => {
+    const byCode = new Map();
+
+    FOURTEEN_OFFICIAL_MAKES.filter((m) => m.code !== 'ALL').forEach((m) => {
+      const matchedCat = (activeCatalogs || []).find((c) => {
+        const b = String(c.brand || '').trim().toLowerCase();
+        return b === m.code.toLowerCase() || b === m.name.toLowerCase();
+      });
+      byCode.set(m.code.toLowerCase(), {
+        code: m.code,
+        name: m.name,
+        discountPct: matchedCat?.discountPercentage ?? m.discountPct,
+        hasPdf: Boolean(matchedCat),
+      });
+    });
+
+    // Include any custom brands uploaded in Admin that aren't among the 14 makes
+    (activeCatalogs || []).forEach((cat) => {
       const rawBrand = String(cat.brand || '').trim();
-      if (!rawBrand) return;
+      if (!rawBrand || rawBrand.toLowerCase() === 'general') return;
       const key = rawBrand.toLowerCase();
-      const matchedMake = FOURTEEN_OFFICIAL_MAKES.find(
-        (m) => m.code !== 'ALL' && (m.code.toLowerCase() === key || m.name.toLowerCase() === key)
-      );
-      const entry = {
-        code: matchedMake ? matchedMake.code : rawBrand,
-        name: matchedMake ? matchedMake.name : rawBrand,
-        discountPct: cat.discountPercentage ?? matchedMake?.discountPct ?? 48,
-        categoryId: matchedMake?.categoryId || 'ALL',
-        totalProducts: cat.totalProducts || 0,
-      };
-      const prev = seen.get(entry.code.toLowerCase());
-      if (!prev || entry.totalProducts > prev.totalProducts) {
-        seen.set(entry.code.toLowerCase(), entry);
+      if (!byCode.has(key)) {
+        byCode.set(key, {
+          code: rawBrand,
+          name: rawBrand,
+          discountPct: cat.discountPercentage ?? 48,
+          hasPdf: true,
+        });
       }
     });
-    const list = Array.from(seen.values());
-    if (list.length === 0) return [];
-    return [{ code: 'ALL', name: `All Brands (${list.length})`, discountPct: 48 }, ...list];
+
+    const list = Array.from(byCode.values());
+    return [
+      { code: 'ALL', name: `All Brands (${list.filter((l) => l.hasPdf).length}/${list.length})`, discountPct: 48, hasPdf: true },
+      ...list,
+    ];
   }, [activeCatalogs]);
 
-  // Only show Category Shortcuts that have at least one active Admin PDF
-  const adminAvailableCategories = useMemo(() => {
-    if (!activeCatalogs || activeCatalogs.length === 0) return [];
-    const activeBrandNames = new Set(
-      activeCatalogs.map((c) => String(c.brand || '').trim().toLowerCase()).filter(Boolean)
-    );
-    const activeCatNames = activeCatalogs
-      .map((c) => String(c.categoryName || '').trim().toLowerCase())
-      .filter(Boolean);
+  // All Product Categories (INDUSTRIAL_CATEGORIES + any Admin-created ServiceCategories)
+  // Always clickable so un-uploaded categories cleanly display "PDF Not Found"
+  const allProductCategories = useMemo(() => {
+    const merged = [...INDUSTRIAL_CATEGORIES];
+    const existingNames = new Set(merged.map((c) => c.name.toLowerCase().trim()));
 
-    return INDUSTRIAL_CATEGORIES.filter((cat) => {
-      if (cat.id === 'ALL') return true;
-      const hasBrand = (cat.brands || []).some((b) => activeBrandNames.has(b.toLowerCase()));
-      const hasCatName = activeCatNames.some(
-        (cn) => cn.includes(cat.id.toLowerCase()) || cat.name.toLowerCase().includes(cn)
-      );
-      return hasBrand || hasCatName;
+    (categories || []).forEach((dbCat) => {
+      const nameLower = String(dbCat.name || '').toLowerCase().trim();
+      if (!nameLower) return;
+      const alreadyCovered =
+        existingNames.has(nameLower) ||
+        merged.some((m) => m.id !== 'ALL' && (m.name.toLowerCase().includes(nameLower) || nameLower.includes(m.name.toLowerCase())));
+      if (!alreadyCovered) {
+        merged.push({
+          id: dbCat._id,
+          name: dbCat.name,
+          label: dbCat.name,
+          brands: [],
+          isDbCategory: true,
+        });
+      }
     });
-  }, [activeCatalogs]);
+
+    return merged;
+  }, [categories]);
 
   // Dynamic sections strictly from the currently active Admin PDF(s)
   const currentSections = activeCatalogSections;
 
-  // When user searches for a specific brand in search bar
+  // When user searches for a specific brand/category in search bar
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     const q = (search || '').trim().toLowerCase();
     if (!q) return;
 
-    // Check if search matches an active admin-published brand
-    const matchedMake = adminAvailableMakes.find(
+    const matchedMake = allMakesList.find(
       (m) =>
         m.code !== 'ALL' &&
         (m.code.toLowerCase() === q ||
@@ -147,40 +170,68 @@ export const ServicesPage = () => {
     );
 
     if (matchedMake) {
+      setSelectedCatalogId('');
       setSelectedBrand(matchedMake.code);
       setSelectedSection('ALL');
       setSelectedCategory('ALL');
+      setSearch('');
+      return;
+    }
+
+    const matchedCat = allProductCategories.find(
+      (c) =>
+        c.id !== 'ALL' &&
+        (c.id.toLowerCase() === q || c.name.toLowerCase() === q || c.name.toLowerCase().includes(q))
+    );
+    if (matchedCat) {
+      setSelectedCatalogId('');
+      setSelectedBrand('ALL');
+      setSelectedCategory(matchedCat.id);
+      setSelectedSection('ALL');
       setSearch('');
     }
   };
 
   const handleBrandSelect = (brandCode) => {
+    setSelectedCatalogId('');
     setSelectedBrand(brandCode);
     setSelectedSection('ALL');
     setSelectedCategory('ALL');
+    if (brandCode === 'ALL') {
+      setSearchParams({});
+    } else {
+      setSearchParams({ brand: brandCode });
+    }
   };
 
   const handleCategorySelect = (catId) => {
+    setSelectedCatalogId('');
     setSelectedCategory(catId);
+    setSelectedBrand('ALL');
     setSelectedSection('ALL');
     if (catId === 'ALL') {
-      setSelectedBrand('ALL');
+      setSearchParams({});
     } else {
-      const catObj = INDUSTRIAL_CATEGORIES.find((c) => c.id === catId);
-      const matchingBrand = catObj?.brands?.find((b) =>
-        adminAvailableMakes.some((m) => m.code.toLowerCase() === b.toLowerCase())
-      );
-      if (matchingBrand) {
-        setSelectedBrand(matchingBrand);
-      }
+      setSearchParams({ category: catId });
     }
+  };
+
+  const handleCatalogChipSelect = (catalogId) => {
+    setSelectedCatalogId(String(catalogId));
+    setSelectedBrand('ALL');
+    setSelectedCategory('ALL');
+    setSelectedSection('ALL');
+    setSearch('');
+    setSearchParams({ catalogId: String(catalogId) });
   };
 
   const handleResetFilters = () => {
     setSearch('');
+    setSelectedCatalogId('');
     setSelectedBrand('ALL');
     setSelectedCategory('ALL');
     setSelectedSection('ALL');
+    setSearchParams({});
   };
 
   return (
@@ -190,21 +241,8 @@ export const ServicesPage = () => {
         <BackButton inline label="Back to Home" fallbackPath="/" />
       </div>
 
-      <PdfCatalogViewer
-        initialSearch={search}
-        initialBrand={selectedBrand}
-        initialCategory={selectedCategory}
-        initialSection={selectedSection}
-        onBrandSelect={(b) => handleBrandSelect(b)}
-        onSearchChange={(s) => setSearch(s)}
-        onSectionChange={(sec) => setSelectedSection(sec)}
-        onCatalogsLoaded={setActiveCatalogs}
-        onSectionsLoaded={setActiveCatalogSections}
-      />
-
       {/* 2. HERO BANNER: Royal Blue Gradient with Search inside */}
       <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-blue-600 to-blue-700 rounded-3xl p-6 sm:p-8 md:p-10 text-white shadow-xl border border-blue-400/40 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-        {/* Left Side: Badges, Title, Subtitle */}
         <div className="relative z-10 space-y-3 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-black text-amber-300 uppercase tracking-widest bg-amber-400/20 px-3.5 py-1 rounded-full border border-amber-400/30">
@@ -220,11 +258,11 @@ export const ServicesPage = () => {
           </h1>
 
           <p className="text-xs sm:text-sm text-blue-100 leading-relaxed max-w-xl">
-            Direct B2B wholesale prices on genuine PIX, Diamond, Fenner, NBC, SKF, Timken, Siemens, ABB, and Shanthi Gears. Fast pan-India delivery, official GST invoices, and 100% manufacturer warranty.
+            Browse all products extracted from Admin PDF catalogs. Click any brand, product category, or PDF catalog below to view its complete contents.
           </p>
         </div>
 
-        {/* Right Side: Search Input with Blue Search Button */}
+        {/* Right Side: Search Input */}
         <form
           onSubmit={handleSearchSubmit}
           className="w-full md:w-96 relative flex items-center bg-white rounded-full p-1.5 shadow-xl border border-white/80"
@@ -241,7 +279,7 @@ export const ServicesPage = () => {
             <button
               type="button"
               onClick={() => setSearch('')}
-              className="absolute right-24 text-slate-400 hover:text-slate-600 text-xs font-bold px-1"
+              className="absolute right-24 text-slate-400 hover:text-slate-600 text-xs font-bold px-1 cursor-pointer"
             >
               Clear
             </button>
@@ -255,19 +293,17 @@ export const ServicesPage = () => {
         </form>
       </div>
 
-      {/* 3. AUTHORIZED INDUSTRIAL MAKES & BRANDS (14 OFFICIAL MAKES)
-          ALL 14 MAKES ARE ALWAYS VISIBLE (PIX, FENNER, DIAMOND, NBC, SKF, SIEMENS, etc.) */}
+      {/* 3. UNIFIED BRAND, CATEGORY & ADMIN PDF CATALOG SELECTOR */}
       <div className="bg-[#1a2d5e] rounded-3xl p-5 sm:p-6 border border-blue-900/60 shadow-xl space-y-4">
-        {/* Title Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
             <span className="text-xs sm:text-sm font-black text-amber-400 uppercase tracking-wider flex items-center gap-2">
               <Tag className="w-4 h-4 text-amber-400" />
-              <span>AUTHORIZED INDUSTRIAL MAKES &amp; BRANDS (14 OFFICIAL MAKES):</span>
+              <span>AUTHORIZED INDUSTRIAL MAKES &amp; BRANDS:</span>
             </span>
           </div>
 
-          {(selectedBrand !== 'ALL' || selectedCategory !== 'ALL' || search) && (
+          {(selectedBrand !== 'ALL' || selectedCategory !== 'ALL' || selectedCatalogId || search) && (
             <button
               type="button"
               onClick={handleResetFilters}
@@ -279,89 +315,109 @@ export const ServicesPage = () => {
           )}
         </div>
 
-        {/* Only Brands Published in Admin Panel */}
+        {/* All Makes (Clicking any make without an Admin PDF displays "PDF Not Found") */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {adminAvailableMakes.length === 0 ? (
-            <span className="text-xs text-blue-200 font-semibold">
-              No active PDF catalogs published in Admin Panel yet.
-            </span>
-          ) : (
-            adminAvailableMakes.map((make) => {
-              const isSelected = selectedBrand.toLowerCase() === make.code.toLowerCase();
-              const isAll = make.code === 'ALL';
+          {allMakesList.map((make) => {
+            const isSelected = !selectedCatalogId && selectedBrand.toLowerCase() === make.code.toLowerCase();
+            const isAll = make.code === 'ALL';
 
-              if (isAll) {
-                return (
-                  <button
-                    key="ALL"
-                    type="button"
-                    onClick={() => handleBrandSelect('ALL')}
-                    className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-amber-400 text-slate-950 shadow-md ring-2 ring-amber-300'
-                        : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
-                    }`}
-                  >
-                    {make.name}
-                  </button>
-                );
-              }
-
+            if (isAll) {
               return (
                 <button
-                  key={make.code}
+                  key="ALL"
                   type="button"
-                  onClick={() => handleBrandSelect(make.code)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-                    isSelected
-                      ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300 scale-105'
+                  onClick={() => handleBrandSelect('ALL')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                    isSelected && selectedCategory === 'ALL'
+                      ? 'bg-amber-400 text-slate-950 shadow-md ring-2 ring-amber-300'
                       : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
                   }`}
                 >
-                  <span>{make.name}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
-                      isSelected
-                        ? 'bg-slate-950 text-amber-400'
-                        : 'bg-amber-400/20 text-amber-300'
-                    }`}
-                  >
-                    {make.discountPct}% OFF
-                  </span>
+                  {make.name}
                 </button>
               );
-            })
-          )}
-        </div>
+            }
 
-        {/* Category Shortcuts Row - Only categories present in Admin-uploaded PDFs */}
-        {adminAvailableCategories.length > 0 && (
-          <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[11px] font-bold text-blue-200 uppercase tracking-wider flex items-center gap-1.5 mr-1">
-              <Layers className="w-3.5 h-3.5 text-amber-400" />
-              <span>Category Shortcuts:</span>
-            </span>
-            {adminAvailableCategories.map((cat) => {
-              const isCatActive = selectedCategory.toLowerCase() === cat.id.toLowerCase();
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => handleCategorySelect(cat.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                    isCatActive
-                      ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
-                      : 'bg-white/5 hover:bg-white/15 text-slate-300 border border-white/10'
+            return (
+              <button
+                key={make.code}
+                type="button"
+                onClick={() => handleBrandSelect(make.code)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
+                  isSelected
+                    ? 'bg-amber-400 text-slate-950 shadow-lg ring-2 ring-amber-300 scale-105'
+                    : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'
+                }`}
+              >
+                <span>{make.name}</span>
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
+                    isSelected
+                      ? 'bg-slate-950 text-amber-400'
+                      : 'bg-amber-400/20 text-amber-300'
                   }`}
                 >
-                  {cat.name}
+                  {make.discountPct}% OFF
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* All Product Categories (Clicking a category without an Admin PDF displays "PDF Not Found") */}
+        <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[11px] font-bold text-blue-200 uppercase tracking-wider flex items-center gap-1.5 mr-1">
+            <Layers className="w-3.5 h-3.5 text-amber-400" />
+            <span>Product Categories:</span>
+          </span>
+          {allProductCategories.map((cat) => {
+            const isCatActive = !selectedCatalogId && selectedCategory.toLowerCase() === String(cat.id).toLowerCase();
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => handleCategorySelect(cat.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                  isCatActive
+                    ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
+                    : 'bg-white/5 hover:bg-white/15 text-slate-200 border border-white/10'
+                }`}
+              >
+                {cat.name}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* All Active Admin-Uploaded PDFs (Direct 1-Click Access to Full Contents of Each PDF) */}
+        {activeCatalogs.length > 0 && (
+          <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5 mr-1">
+              <FileText className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Admin PDF Catalogs ({activeCatalogs.length}):</span>
+            </span>
+            {activeCatalogs.map((cat) => {
+              const isActivePdf = String(selectedCatalogId) === String(cat._id);
+              return (
+                <button
+                  key={cat._id}
+                  type="button"
+                  onClick={() => handleCatalogChipSelect(cat._id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                    isActivePdf
+                      ? 'bg-emerald-400 text-slate-950 font-black shadow-xs'
+                      : 'bg-white/5 hover:bg-white/15 text-blue-100 border border-white/10'
+                  }`}
+                >
+                  <span className="truncate max-w-[200px]">{cat.title}</span>
+                  <span className="text-[10px] opacity-80 font-mono">({cat.totalProducts || 0})</span>
                 </button>
               );
             })}
           </div>
         )}
 
-        {/* Dynamic Sections Bar - Rendered directly underneath Category Shortcuts (User Requirement) */}
+        {/* Dynamic Sections Bar - Rendered directly underneath */}
         {currentSections && currentSections.length > 0 && (
           <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs animate-fadeIn">
             <span className="text-[11px] font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5 mr-1">
@@ -390,6 +446,24 @@ export const ServicesPage = () => {
           </div>
         )}
       </div>
+
+      {/* 4. MAIN INTERACTIVE PDF CATALOG VIEWER & PRODUCTS TABLE */}
+      <PdfCatalogViewer
+        hideTopSelector
+        initialSearch={search}
+        initialBrand={selectedBrand}
+        initialCategory={selectedCategory}
+        initialSection={selectedSection}
+        initialCatalogId={selectedCatalogId}
+        onBrandSelect={(b) => handleBrandSelect(b)}
+        onCategorySelect={(c) => handleCategorySelect(c)}
+        onCatalogSelect={(cid) => handleCatalogChipSelect(cid)}
+        onSearchChange={(s) => setSearch(s)}
+        onSectionChange={(sec) => setSelectedSection(sec)}
+        onResetAll={handleResetFilters}
+        onCatalogsLoaded={setActiveCatalogs}
+        onSectionsLoaded={setActiveCatalogSections}
+      />
 
       {/* 5. DIRECT BULK INQUIRIES & CUSTOM RFQ FOOTER BANNER */}
       <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 rounded-3xl p-6 sm:p-8 border border-blue-900/40 text-white flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">

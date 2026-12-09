@@ -1,11 +1,10 @@
 import * as pdfjsLib from 'pdfjs-dist/build/pdf';
 
-// Configure the worker source using a reliable CDN matching the pdfjs-dist version (3.11.174)
+// Configure the worker source using local self-hosted worker matching pdfjs-dist (3.11.174)
 if (typeof window !== 'undefined') {
   try {
     if (pdfjsLib.GlobalWorkerOptions) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `${window.location.origin}/pdf.worker.min.js`;
     }
   } catch (e) {
     console.warn('[PDF.js Worker Setup Notice]', e);
@@ -49,12 +48,28 @@ export const extractPdfTextInBrowser = async (file, onProgress) => {
 
       const page = await pdfDoc.getPage(pageNum);
       const textContent = await page.getTextContent();
-      const pageText = textContent.items
-        .map((item) => (item.str ? item.str.trim() : ''))
-        .filter(Boolean)
-        .join(' ');
 
-      fullText += pageText + '\n';
+      // Reconstruct table rows by grouping items with similar Y-coordinates and sorting left-to-right
+      const rows = new Map();
+      for (const item of textContent.items || []) {
+        const str = item.str ? item.str.trim() : '';
+        if (!str) continue;
+        const y = item.transform ? Math.round(item.transform[5] / 3) * 3 : 0;
+        const x = item.transform ? item.transform[4] : 0;
+        if (!rows.has(y)) rows.set(y, []);
+        rows.get(y).push({ x, str });
+      }
+
+      const sortedRows = Array.from(rows.entries())
+        .sort((a, b) => b[0] - a[0])
+        .map(([, items]) =>
+          items
+            .sort((a, b) => a.x - b.x)
+            .map((i) => i.str)
+            .join('  ')
+        );
+
+      fullText += sortedRows.join('\n') + '\n';
     }
 
     return {
