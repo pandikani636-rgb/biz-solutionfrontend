@@ -2472,3 +2472,76 @@ export const getProductsForBrand = (brandCodeOrCategory = 'ALL', section = '') =
 
   return finalResults;
 };
+
+const BRAND_PREFIX_REGEX = /^(diamond|jk\s*fenner|fenner|nbc|fag|skf|timken|siemens|pix|abb|crompton|cg|bharat\s+bijlee|bb|shanthi\s+gears|shanthi|vignesh\s+gears|vignesh|ntn)\s+/i;
+
+export const compactSearchStr = (val) => String(val || '').toLowerCase().replace(/\s+/g, '');
+
+export const alphaNumSearchStr = (val) => String(val || '').toLowerCase().replace(/[\s\-_]+/g, '');
+
+export const matchesCompactSearch = (fields, rawQuery) => {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return true;
+  const qCompact = compactSearchStr(q);
+  const qAlpha = alphaNumSearchStr(q);
+  const list = Array.isArray(fields) ? fields : [fields];
+
+  return list.some((field) => {
+    if (!field) return false;
+    const lower = String(field).toLowerCase();
+    if (lower.includes(q)) return true;
+    if (qCompact && compactSearchStr(lower).includes(qCompact)) return true;
+    if (qAlpha.length >= 3 && alphaNumSearchStr(lower).includes(qAlpha)) return true;
+    return false;
+  });
+};
+
+export const findBestMatchedProduct = (products = [], rawQuery = '') => {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q || !Array.isArray(products) || products.length === 0) return null;
+  const qCompact = compactSearchStr(q);
+  const qAlpha = alphaNumSearchStr(q);
+
+  let best = null;
+  let bestScore = -1;
+
+  for (const p of products) {
+    const partLower = String(p.partNumber || '').toLowerCase().trim();
+    const partCompact = compactSearchStr(partLower);
+    const partAlpha = alphaNumSearchStr(partLower);
+    const stripped = partLower.replace(BRAND_PREFIX_REGEX, '').trim();
+    const strippedCompact = compactSearchStr(stripped);
+    const strippedAlpha = alphaNumSearchStr(stripped);
+    const brandPartCompact = compactSearchStr(`${p.brand || ''}${stripped}`);
+    const brandPartAlpha = alphaNumSearchStr(`${p.brand || ''}${stripped}`);
+    const nameCompact = compactSearchStr(p.name || '');
+
+    let score = -1;
+    if (partLower === q || partCompact === qCompact || strippedCompact === qCompact || brandPartCompact === qCompact) {
+      score = 100;
+    } else if (qAlpha.length >= 3 && (partAlpha === qAlpha || strippedAlpha === qAlpha || brandPartAlpha === qAlpha)) {
+      score = 90;
+    } else if (partCompact.startsWith(qCompact) || strippedCompact.startsWith(qCompact) || brandPartCompact.startsWith(qCompact)) {
+      score = 70;
+    } else if (qAlpha.length >= 3 && (partAlpha.startsWith(qAlpha) || strippedAlpha.startsWith(qAlpha) || brandPartAlpha.startsWith(qAlpha))) {
+      score = 60;
+    } else if (partCompact.includes(qCompact) || strippedCompact.includes(qCompact)) {
+      score = 45;
+    } else if (nameCompact.includes(qCompact)) {
+      score = 30;
+    } else if (
+      matchesCompactSearch([p.partNumber, p.name, p.brand, p.specifications, p.dimensions, p.section, p.categoryName], q)
+    ) {
+      score = 10;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
+      if (score === 100) break;
+    }
+  }
+
+  return best;
+};
+

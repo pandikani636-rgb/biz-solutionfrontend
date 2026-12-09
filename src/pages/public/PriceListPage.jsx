@@ -17,6 +17,7 @@ import { Button } from '../../components/common/Button';
 import { BackButton } from '../../components/common/BackButton';
 import { formatCurrency, roundGstAmount } from '../../utils/formatters';
 import { PdfCatalogViewer } from '../../components/common/PdfCatalogViewer';
+import { matchesCompactSearch } from '../../utils/officialBrandsData';
 
 const discountMatrix = [
   {
@@ -106,15 +107,24 @@ export const PriceListPage = () => {
   useEffect(() => {
     const fetchCatalog = async () => {
       try {
-        const res = await contentService.getPdfCatalog();
+        const res = await contentService.getPdfCatalog({ page: 1, limit: 3000 });
         const catalog = res?.data?.categories ? res.data : res?.data || res;
+        let allCats = catalog?.categories || [];
+        const totalPages = catalog?.pagination?.totalPages || 1;
+        for (let p = 2; p <= totalPages; p++) {
+          const pRes = await contentService.getPdfCatalog({ page: p, limit: catalog?.pagination?.limit || 3000 });
+          const pCat = pRes?.data?.categories ? pRes.data : pRes?.data || pRes;
+          if (Array.isArray(pCat?.categories)) {
+            allCats = allCats.concat(pCat.categories);
+          }
+        }
         const brandsByCatalogId = new Map(
           (catalog?.catalogs || []).map((item) => [String(item._id), item.brand || ''])
         );
-        const pdfProducts = (catalog?.categories || []).flatMap((category) =>
+        const pdfProducts = allCats.flatMap((category) =>
           (category.subcategories || []).flatMap((subcategory) =>
             (subcategory.products || [])
-              .filter((product) => String(product.name || '').trim())
+              .filter((product) => String(product.name || product.partNumber || '').trim())
               .map((product, index) => {
                 const partNumber = String(
                   product.partNumber || product._id || `${category.name}-${subcategory.name}-${index}`
@@ -124,9 +134,9 @@ export const PriceListPage = () => {
 
                 return {
                   ...product,
-                  _id: product._id || `${product.catalogId || catalog?._id || category._id}-${partNumber}`,
+                  _id: product._id || `${product.catalogId || catalog?._id || category._id}-${partNumber}-${index}`,
                   partNumber,
-                  name: String(product.name).trim(),
+                  name: String(product.name || partNumber).trim(),
                   brand: product.brand || brandsByCatalogId.get(String(product.catalogId)) || catalog?.brand || '',
                   section: product.section || product.subcategoryName || subcategory.name || category.name || '',
                   mrp,
@@ -163,12 +173,7 @@ export const PriceListPage = () => {
       productBrand &&
       (productBrand === selectedBrandLower || productBrand.includes(selectedBrandLower) || selectedBrandLower.includes(productBrand))
     );
-    const query = search.toLowerCase().trim();
-    const matchesSearch =
-      !query ||
-      p.name.toLowerCase().includes(query) ||
-      (p.partNumber && p.partNumber.toLowerCase().includes(query)) ||
-      (p.brand && p.brand.toLowerCase().includes(query));
+    const matchesSearch = matchesCompactSearch([p.name, p.partNumber, p.brand, p.specifications, p.dimensions], search);
     return matchesBrand && matchesSearch;
   });
 

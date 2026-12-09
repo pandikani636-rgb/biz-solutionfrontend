@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import api, { getAssetUrl } from '../../services/api';
 import { formatCurrency } from '../../utils/formatters';
 import { Spinner } from './Spinner';
+import { matchesCompactSearch } from '../../utils/officialBrandsData';
 
 export const PdfCatalogDataView = ({
   initialSearch = '',
@@ -65,7 +66,7 @@ export const PdfCatalogDataView = ({
         }
         const products = (subcategory.products || []).filter((product) => {
           if (!query) return true;
-          return (product.name || '').toLowerCase().includes(query);
+          return matchesCompactSearch([product.partNumber, product.name, product.brand, product.specifications, product.dimensions], query);
         });
         if (products.length === 0) continue;
 

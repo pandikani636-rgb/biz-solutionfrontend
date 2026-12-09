@@ -15,6 +15,7 @@ import { PdfCatalogViewer } from '../../components/common/PdfCatalogViewer';
 import {
   FOURTEEN_OFFICIAL_MAKES,
   INDUSTRIAL_CATEGORIES,
+  compactSearchStr,
 } from '../../utils/officialBrandsData';
 
 export const ServicesPage = () => {
@@ -22,17 +23,19 @@ export const ServicesPage = () => {
   const { categories } = useSite();
 
   const resolveBrandFromQuery = (q) => {
-    const clean = (q || '').trim().toLowerCase();
+    const clean = compactSearchStr(q);
     if (!clean) return null;
     return (
-      FOURTEEN_OFFICIAL_MAKES.find(
-        (m) =>
-          m.code !== 'ALL' &&
-          (m.code.toLowerCase() === clean ||
-            m.name.toLowerCase() === clean ||
-            m.code.toLowerCase().includes(clean) ||
-            clean.includes(m.code.toLowerCase()))
-      ) || null
+      FOURTEEN_OFFICIAL_MAKES.find((m) => {
+        if (m.code === 'ALL') return false;
+        const codeC = compactSearchStr(m.code);
+        const nameC = compactSearchStr(m.name);
+        return (
+          codeC === clean ||
+          nameC === clean ||
+          (clean.length >= 3 && (codeC.includes(clean) || nameC.includes(clean)))
+        );
+      }) || null
     );
   };
 
@@ -154,20 +157,23 @@ export const ServicesPage = () => {
   // Dynamic sections strictly from the currently active Admin PDF(s)
   const currentSections = activeCatalogSections;
 
-  // When user searches for a specific brand/category in search bar
+  // When user searches for a specific brand/category in search bar (space-insensitive)
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     const q = (search || '').trim().toLowerCase();
-    if (!q) return;
+    const qCompact = compactSearchStr(q);
+    if (!qCompact) return;
 
-    const matchedMake = allMakesList.find(
-      (m) =>
-        m.code !== 'ALL' &&
-        (m.code.toLowerCase() === q ||
-          m.name.toLowerCase() === q ||
-          m.code.toLowerCase().includes(q) ||
-          m.name.toLowerCase().includes(q))
-    );
+    const matchedMake = allMakesList.find((m) => {
+      if (m.code === 'ALL') return false;
+      const codeC = compactSearchStr(m.code);
+      const nameC = compactSearchStr(m.name);
+      return (
+        codeC === qCompact ||
+        nameC === qCompact ||
+        (qCompact.length >= 3 && (codeC.includes(qCompact) || nameC.includes(qCompact)))
+      );
+    });
 
     if (matchedMake) {
       setSelectedCatalogId('');
@@ -178,11 +184,12 @@ export const ServicesPage = () => {
       return;
     }
 
-    const matchedCat = allProductCategories.find(
-      (c) =>
-        c.id !== 'ALL' &&
-        (c.id.toLowerCase() === q || c.name.toLowerCase() === q || c.name.toLowerCase().includes(q))
-    );
+    const matchedCat = allProductCategories.find((c) => {
+      if (c.id === 'ALL') return false;
+      const idC = compactSearchStr(c.id);
+      const nameC = compactSearchStr(c.name);
+      return idC === qCompact || nameC === qCompact || (qCompact.length >= 4 && nameC.includes(qCompact));
+    });
     if (matchedCat) {
       setSelectedCatalogId('');
       setSelectedBrand('ALL');

@@ -38,24 +38,46 @@ import {
   FOURTEEN_OFFICIAL_MAKES,
   INDUSTRIAL_CATEGORIES,
   matchesSectionFilter,
+  compactSearchStr,
+  matchesCompactSearch,
+  findBestMatchedProduct,
 } from '../../utils/officialBrandsData';
 
 const FALLBACK_IMAGE = 'https://cobrel.co.za/wp-content/uploads/2019/10/Classical-V-Belts-copy3.png';
 
 /**
  * Reusable text highlighter for search matches in the scrollable catalog table
+ * Supports space-less queries matching space-separated text (e.g. "A18" highlights "A 18")
  */
 const HighlightText = ({ text, highlight }) => {
-  if (!highlight || !highlight.trim() || !text) {
-    return <span>{text}</span>;
+  const rawText = String(text ?? '');
+  const q = String(highlight || '').trim();
+  if (!q || !rawText) {
+    return <span>{rawText}</span>;
   }
-  const escaped = highlight.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const regex = new RegExp(`(${escaped})`, 'gi');
-  const parts = String(text).split(regex);
+
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let regex = new RegExp(`(${escaped})`, 'gi');
+  if (!regex.test(rawText)) {
+    const compactChars = q.replace(/\s+/g, '');
+    if (compactChars.length >= 2 && compactChars.length <= 40) {
+      const pattern = compactChars
+        .split('')
+        .map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('[\\s\\-_]*');
+      regex = new RegExp(`(${pattern})`, 'gi');
+    }
+  }
+
+  const parts = rawText.split(regex);
+  if (parts.length <= 1) {
+    return <span>{rawText}</span>;
+  }
+
   return (
     <span>
       {parts.map((part, i) =>
-        regex.test(part) ? (
+        i % 2 === 1 ? (
           <mark
             key={i}
             className="bg-amber-300 text-slate-950 font-black px-1 py-0.5 rounded shadow-2xs"
@@ -149,6 +171,7 @@ export const PdfCatalogViewer = ({
   const [loadingMorePages, setLoadingMorePages] = useState(false);
   const catalogRequestRef = useRef(0);
   const skipBrandSyncRef = useRef(false);
+  const lastAutoSelectQueryRef = useRef('');
 
   // Filter and search states
   const [activeBrand, setActiveBrand] = useState(initialBrand || 'ALL');
@@ -253,8 +276,7 @@ export const PdfCatalogViewer = ({
 
   // Load full catalog data (and stream any remaining pages in background so ALL products are shown)
   const loadCatalogWithAllPages = async (requestId) => {
-    const isUnfiltered = !selectedCatalogId && activeBrand === 'ALL' && activeCategory === 'ALL';
-    const initialParams = buildQueryParams(isUnfiltered ? { page: 1, limit: 3000 } : {});
+    const initialParams = buildQueryParams({ page: 1, limit: 2500 });
 
     const res = await api.get('/pdf-catalog', { params: initialParams });
     const catalog = res?.data?.categories ? res.data : res?.data || res;
@@ -271,7 +293,7 @@ export const PdfCatalogViewer = ({
     setCatalogsLoaded(true);
     setLoading(false);
 
-    // If backend paginated a large unfiltered catalog set, fetch remaining pages seamlessly in background
+    // If backend paginated a large catalog set, fetch remaining pages seamlessly in background
     if (catalog.pagination?.hasMore && catalog.pagination.totalPages > 1) {
       setLoadingMorePages(true);
       let accumulatedCategories = catalog.categories || [];
@@ -279,7 +301,7 @@ export const PdfCatalogViewer = ({
         for (let nextPage = 2; nextPage <= catalog.pagination.totalPages; nextPage++) {
           if (requestId !== catalogRequestRef.current) return;
           const pageRes = await api.get('/pdf-catalog', {
-            params: buildQueryParams({ page: nextPage, limit: catalog.pagination.limit || 3000 }),
+            params: buildQueryParams({ page: nextPage, limit: catalog.pagination.limit || 2500 }),
           });
           if (requestId !== catalogRequestRef.current) return;
           const pageCatalog = pageRes?.data?.categories ? pageRes.data : pageRes?.data || pageRes;
@@ -472,7 +494,8 @@ export const PdfCatalogViewer = ({
     sourceCategories.forEach((category) => {
       (category.subcategories || []).forEach((subcategory) => {
         (subcategory.products || []).forEach((product, index) => {
-          const name = String(product.name || '').trim();
+          const partNumber = String(product.partNumber || product._id || `${category.name}-${subcategory.name}-${index}`).trim();
+          const name = String(product.name || partNumber).trim();
           if (!name) return;
 
           const catalogIdStr = String(product.catalogId || '');
@@ -481,7 +504,6 @@ export const PdfCatalogViewer = ({
           ).trim();
           const categoryName = String(product.categoryName || category.name || '').trim();
           const section = String(product.section || product.subcategoryName || subcategory.name || '').trim();
-          const partNumber = String(product.partNumber || product._id || `${category.name}-${subcategory.name}-${index}`).trim();
           const matchesBrand =
             !brandQuery ||
             (brand &&
@@ -522,7 +544,7 @@ export const PdfCatalogViewer = ({
           if (
             matchesBrand &&
             (!activeSection || activeSection === 'ALL' || activeSection === 'All Sections' || matchesSectionFilter(normalized, activeSection)) &&
-            (!query || `${partNumber} ${name} ${normalized.brand} ${normalized.specifications}`.toLowerCase().includes(query))
+            (!query || matchesCompactSearch([partNumber, name, normalized.brand, normalized.specifications, normalized.dimensions], query))
           ) {
             products.push(normalized);
           }
@@ -533,19 +555,16 @@ export const PdfCatalogViewer = ({
     return products;
   }, [catalogData, catalogsLoaded, activeBrand, activeSection, currentBrandRule, productLocalSearch, selectedCatalogId]);
 
-  // Filtered products specifically for the Right-Side Master Sheet
+  // Filtered products specifically for the Right-Side Master Sheet (supports space-less search)
   const sheetFilteredProducts = useMemo(() => {
     if (!sheetSearch.trim()) {
       return availableProducts;
     }
-    const q = sheetSearch.trim().toLowerCase();
-    return availableProducts.filter(
-      (p) =>
-        p.partNumber.toLowerCase().includes(q) ||
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        p.specifications.toLowerCase().includes(q) ||
-        p.dimensions.toLowerCase().includes(q)
+    return availableProducts.filter((p) =>
+      matchesCompactSearch(
+        [p.partNumber, p.name, p.brand, p.specifications, p.dimensions, p.section, p.categoryName],
+        sheetSearch
+      )
     );
   }, [availableProducts, sheetSearch]);
 
@@ -573,17 +592,45 @@ export const PdfCatalogViewer = ({
     return false;
   }, [catalogsLoaded, loading, availableCatalogs.length, catalogData?.pdfFound, activeBrand, activeCategory, selectedCatalogId, activePdfInfo.catalogId, availableProducts.length]);
 
-  // Set initial selected product when brand changes or list loads
+  // Auto-select best matched product whenever searching (even without spaces!) or when catalog/filter changes
   useEffect(() => {
-    if (availableProducts.length > 0) {
-      if (!selectedProduct || !availableProducts.some((p) => p.partNumber === selectedProduct.partNumber && String(p.catalogId || '') === String(selectedProduct.catalogId || ''))) {
-        setSelectedProduct(availableProducts[0]);
+    const activeSearchTerm = sheetSearch.trim() || productLocalSearch.trim();
+    const isSameProduct = (a, b) =>
+      a &&
+      b &&
+      a.partNumber === b.partNumber &&
+      String(a.catalogId || '') === String(b.catalogId || '') &&
+      String(a.dimensions || '') === String(b.dimensions || '');
+
+    if (activeSearchTerm && sheetFilteredProducts.length > 0) {
+      const selectedStillInFiltered = selectedProduct && sheetFilteredProducts.some((p) => isSameProduct(p, selectedProduct));
+      if (activeSearchTerm !== lastAutoSelectQueryRef.current || !selectedStillInFiltered) {
+        const bestMatch = findBestMatchedProduct(sheetFilteredProducts, activeSearchTerm) || sheetFilteredProducts[0];
+        lastAutoSelectQueryRef.current = activeSearchTerm;
+        setSelectedProduct(bestMatch);
         setSelectedProductQty(1);
+        const matchIdx = sheetFilteredProducts.indexOf(bestMatch);
+        if (matchIdx >= 0) {
+          setSheetPage(Math.floor(matchIdx / SHEET_PAGE_SIZE) + 1);
+        }
       }
-    } else {
+      return;
+    }
+
+    if (!activeSearchTerm) {
+      lastAutoSelectQueryRef.current = '';
+      if (availableProducts.length > 0) {
+        if (!selectedProduct || !availableProducts.some((p) => isSameProduct(p, selectedProduct))) {
+          setSelectedProduct(availableProducts[0]);
+          setSelectedProductQty(1);
+        }
+      } else {
+        setSelectedProduct(null);
+      }
+    } else if (sheetFilteredProducts.length === 0 && availableProducts.length === 0) {
       setSelectedProduct(null);
     }
-  }, [availableProducts]);
+  }, [availableProducts, sheetFilteredProducts, sheetSearch, productLocalSearch]);
 
   // When a product is clicked/selected from left list OR right-side master sheet:
   const handleSelectProduct = (product) => {
@@ -807,6 +854,7 @@ export const PdfCatalogViewer = ({
     if (e) e.preventDefault();
     const rawQuery = catalogSearchInput.trim();
     const qLower = rawQuery.toLowerCase();
+    const qCompact = compactSearchStr(rawQuery);
 
     if (!rawQuery) {
       handleCatalogButtonClick('ALL');
@@ -816,16 +864,17 @@ export const PdfCatalogViewer = ({
       return;
     }
 
-    // 1. Direct match with one of the 14 Official Makes / Brands
-    const matchedMake = FOURTEEN_OFFICIAL_MAKES.find(
-      (m) =>
-        m.code !== 'ALL' &&
-        (m.code.toLowerCase() === qLower ||
-          m.name.toLowerCase() === qLower ||
-          m.code.toLowerCase().includes(qLower) ||
-          m.name.toLowerCase().includes(qLower) ||
-          qLower.includes(m.code.toLowerCase()))
-    );
+    // 1. Direct match with one of the 14 Official Makes / Brands (space-insensitive, exact/prefix of brand only so "SKF6205" isn't truncated to "SKF")
+    const matchedMake = FOURTEEN_OFFICIAL_MAKES.find((m) => {
+      if (m.code === 'ALL') return false;
+      const codeC = compactSearchStr(m.code);
+      const nameC = compactSearchStr(m.name);
+      return (
+        codeC === qCompact ||
+        nameC === qCompact ||
+        (qCompact.length >= 3 && (codeC.includes(qCompact) || nameC.includes(qCompact)))
+      );
+    });
 
     if (matchedMake) {
       handleCatalogButtonClick(matchedMake.code);
@@ -837,14 +886,14 @@ export const PdfCatalogViewer = ({
     // 2. Match with an Industrial Category (Bearings, Belts, Pulleys, Chains, Motors, Gears)
     const matchedCat = INDUSTRIAL_CATEGORIES.find((c) => {
       if (c.id === 'ALL') return false;
-      const idLower = c.id.toLowerCase();
-      const singularId = idLower.endsWith('s') ? idLower.slice(0, -1) : idLower;
+      const idCompact = compactSearchStr(c.id);
+      const singularId = idCompact.endsWith('s') ? idCompact.slice(0, -1) : idCompact;
       return (
-        idLower === qLower ||
-        singularId === qLower ||
-        c.name.toLowerCase().includes(qLower) ||
-        c.label.toLowerCase().includes(qLower) ||
-        qLower.includes(singularId)
+        idCompact === qCompact ||
+        singularId === qCompact ||
+        compactSearchStr(c.name).includes(qCompact) ||
+        compactSearchStr(c.label).includes(qCompact) ||
+        qCompact.includes(singularId)
       );
     });
 
@@ -856,10 +905,10 @@ export const PdfCatalogViewer = ({
       if (onBrandSelect) onBrandSelect(matchedCat.defaultBrand || 'ALL');
       if (onSectionChange) onSectionChange('ALL');
 
-      const matchingCatalog = availableCatalogs.find((c) => {
-        const hay = `${c.title || ''} ${c.fileName || ''} ${c.brand || ''} ${c.categoryName || ''}`.toLowerCase();
-        return hay.includes(matchedCat.id.replace(/s$/, '')) || (matchedCat.defaultBrand && hay.includes(matchedCat.defaultBrand.toLowerCase()));
-      });
+      const matchingCatalog = availableCatalogs.find((c) =>
+        matchesCompactSearch([c.title, c.fileName, c.brand, c.categoryName], matchedCat.id.replace(/s$/, '')) ||
+        (matchedCat.defaultBrand && matchesCompactSearch([c.title, c.fileName, c.brand], matchedCat.defaultBrand))
+      );
       setSelectedCatalogId(matchingCatalog ? String(matchingCatalog._id) : '');
       setSheetSearch('');
       showToast(`Selected category: ${matchedCat.name}`);
@@ -867,10 +916,9 @@ export const PdfCatalogViewer = ({
     }
 
     // 3. Match with an uploaded PDF catalog title or filename
-    const matchedPdf = availableCatalogs.find((c) => {
-      const hay = `${c.title || ''} ${c.fileName || ''} ${c.brand || ''} ${c.categoryName || ''}`.toLowerCase();
-      return hay.includes(qLower);
-    });
+    const matchedPdf = availableCatalogs.find((c) =>
+      matchesCompactSearch([c.title, c.fileName, c.brand, c.categoryName], rawQuery)
+    );
 
     if (matchedPdf) {
       const inferred = inferMakeFromText(`${matchedPdf.brand || ''} ${matchedPdf.title || ''} ${matchedPdf.fileName || ''}`);
@@ -886,7 +934,7 @@ export const PdfCatalogViewer = ({
     for (const cat of availableCatalogs) {
       for (const c of cat.categories || []) {
         for (const sub of c.subcategories || []) {
-          if (sub.name && sub.name.toLowerCase().includes(qLower)) {
+          if (sub.name && matchesCompactSearch(sub.name, rawQuery)) {
             matchedPdfForSection = cat;
             matchedSectionName = sub.name;
             break;
@@ -899,7 +947,7 @@ export const PdfCatalogViewer = ({
 
     if (!matchedSectionName) {
       const matchedSec = currentSections.find(
-        (s) => s !== 'All Sections' && s.toLowerCase().includes(qLower)
+        (s) => s !== 'All Sections' && matchesCompactSearch(s, rawQuery)
       );
       if (matchedSec) {
         setActiveSection(matchedSec);
@@ -917,56 +965,42 @@ export const PdfCatalogViewer = ({
       return;
     }
 
-    // 5. Match with a Part Number or Product Name across loaded PDF catalogs or availableProducts
-    let matchedProd = null;
-    let matchedProdCatalogId = '';
-    for (const cat of availableCatalogs) {
-      for (const c of cat.categories || []) {
-        for (const sub of c.subcategories || []) {
-          const found = (sub.products || []).find((p) =>
-            `${p.partNumber || ''} ${p.name || ''} ${p.specifications || ''}`.toLowerCase().includes(qLower)
-          );
-          if (found) {
-            matchedProd = found;
-            matchedProdCatalogId = String(cat._id);
-            break;
-          }
-        }
-        if (matchedProd) break;
-      }
-      if (matchedProd) break;
-    }
+    // 5. Match with a Part Number or Product Name across loaded products (space-insensitive, prefers exact match!)
+    let matchedProd = findBestMatchedProduct(availableProducts, rawQuery);
+    let matchedProdCatalogId = matchedProd?.catalogId ? String(matchedProd.catalogId) : '';
 
     if (!matchedProd) {
-      matchedProd = availableProducts.find((p) =>
-        `${p.partNumber || ''} ${p.name || ''} ${p.specifications || ''}`.toLowerCase().includes(qLower)
-      );
-      if (matchedProd?.catalogId) {
-        matchedProdCatalogId = String(matchedProd.catalogId);
+      for (const cat of availableCatalogs) {
+        for (const c of cat.categories || []) {
+          for (const sub of c.subcategories || []) {
+            const found = findBestMatchedProduct(sub.products || [], rawQuery);
+            if (found) {
+              matchedProd = found;
+              matchedProdCatalogId = String(cat._id);
+              break;
+            }
+          }
+          if (matchedProd) break;
+        }
+        if (matchedProd) break;
       }
     }
 
     if (matchedProd) {
-      const inferred = inferMakeFromText(matchedProd.brand || '');
-      const brandCode = inferred?.code || matchedProd.brand || 'ALL';
-      skipBrandSyncRef.current = true;
-      setActiveBrand(brandCode);
-      setActiveCategory(inferred?.categoryId || 'ALL');
-      setSelectedCatalogId(matchedProdCatalogId);
-      setActiveSection(matchedProd.subcategoryName || matchedProd.section || 'ALL');
+      lastAutoSelectQueryRef.current = rawQuery;
       setSheetSearch(rawQuery);
       setSelectedProduct({
         ...matchedProd,
-        brand: matchedProd.brand || brandCode,
+        brand: matchedProd.brand || 'General',
         discountPercentage:
           matchedProd.discountPercentage !== undefined && matchedProd.discountPercentage !== null
             ? Number(matchedProd.discountPercentage)
             : 48,
         wholesalePrice: Number(matchedProd.wholesalePrice) || Number(matchedProd.mrp) || 0,
       });
-      if (onBrandSelect) onBrandSelect(brandCode);
+      setSelectedProductQty(1);
       if (onSearchChange) onSearchChange(rawQuery);
-      showToast(`Found "${matchedProd.partNumber || matchedProd.name}" in ${brandCode}`);
+      showToast(`Selected "${matchedProd.partNumber || matchedProd.name}"`);
       return;
     }
 
@@ -1033,7 +1067,12 @@ export const PdfCatalogViewer = ({
             <input
               type="text"
               value={catalogSearchInput}
-              onChange={(e) => setCatalogSearchInput(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCatalogSearchInput(val);
+                setSheetSearch(val);
+                if (onSearchChange) onSearchChange(val);
+              }}
               placeholder="Search brand, product category, section, or part # (e.g. PIX, Bearings, Belts, SKF, A 44, 6405)..."
               className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm font-semibold border border-blue-300/60 focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-sm"
             />
@@ -1898,12 +1937,20 @@ export const PdfCatalogViewer = ({
                               </div>
 
                               <div className="text-right shrink-0">
-                                <span className="font-mono font-black text-emerald-700 text-sm block">
-                                  {formatCurrency(p.wholesalePrice)}
-                                </span>
-                                <span className="font-mono text-[11px] text-slate-400 line-through block">
-                                  {formatCurrency(p.mrp)}
-                                </span>
+                                {p.mrp > 0 ? (
+                                  <>
+                                    <span className="font-mono font-black text-emerald-700 text-sm block">
+                                      {formatCurrency(p.wholesalePrice)}
+                                    </span>
+                                    <span className="font-mono text-[11px] text-slate-400 line-through block">
+                                      {formatCurrency(p.mrp)}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="font-mono font-black text-amber-700 text-xs bg-amber-50 border border-amber-200 px-2 py-0.5 rounded block">
+                                    POR
+                                  </span>
+                                )}
                               </div>
                             </div>
 
@@ -1964,7 +2011,10 @@ export const PdfCatalogViewer = ({
                       ) : (
                         paginatedSheetProducts.map((p, idx) => {
                           const rowNum = (safeSheetPage - 1) * SHEET_PAGE_SIZE + idx + 1;
-                          const isSelected = selectedProduct?.partNumber === p.partNumber && String(selectedProduct?.catalogId || '') === String(p.catalogId || '');
+                          const isSelected =
+                            selectedProduct?.partNumber === p.partNumber &&
+                            String(selectedProduct?.catalogId || '') === String(p.catalogId || '') &&
+                            String(selectedProduct?.dimensions || '') === String(p.dimensions || '');
                           return (
                             <tr
                               key={`sheet-row-${p.catalogId || 'cat'}-${p.partNumber}-${rowNum}`}
@@ -2013,8 +2063,12 @@ export const PdfCatalogViewer = ({
                               </td>
 
                               {/* Admin PDF List MRP */}
-                              <td className="py-3 px-2 text-right font-mono text-[11px] text-slate-400 line-through align-top whitespace-nowrap">
-                                {formatCurrency(p.mrp)}
+                              <td className="py-3 px-2 text-right font-mono text-[11px] text-slate-400 align-top whitespace-nowrap">
+                                {p.mrp > 0 ? (
+                                  <span className="line-through">{formatCurrency(p.mrp)}</span>
+                                ) : (
+                                  <span className="text-amber-700 font-bold">POR</span>
+                                )}
                               </td>
 
                               {/* Authorized Discount */}
@@ -2026,7 +2080,11 @@ export const PdfCatalogViewer = ({
 
                               {/* Net Wholesale Rate */}
                               <td className="py-3 px-2 text-right font-mono font-black text-emerald-700 text-xs sm:text-[13px] align-top whitespace-nowrap">
-                                {formatCurrency(p.wholesalePrice)}
+                                {p.mrp > 0 ? (
+                                  formatCurrency(p.wholesalePrice)
+                                ) : (
+                                  <span className="text-amber-700 text-[11px]">On Request</span>
+                                )}
                               </td>
 
                               {/* Action Buttons */}

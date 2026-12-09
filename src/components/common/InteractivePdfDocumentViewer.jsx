@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Spinner } from './Spinner';
 import { getAssetUrl } from '../../services/api';
+import { compactSearchStr, alphaNumSearchStr } from '../../utils/officialBrandsData';
 
 // Configure PDF.js worker (uses local self-hosted worker for 100% reliable rendering)
 if (typeof window !== 'undefined') {
@@ -191,7 +192,7 @@ export const InteractivePdfDocumentViewer = ({
     };
   }, [pdfUrl]);
 
-  // Search across all pages in the PDF document
+  // Search across all pages in the PDF document (supports space-less queries like "A18" matching "A 18")
   const performSearch = useCallback(
     async (query) => {
       if (!pdfDoc || !query || !query.trim()) {
@@ -202,7 +203,18 @@ export const InteractivePdfDocumentViewer = ({
 
       setIsSearching(true);
       const cleanQ = query.trim().toLowerCase();
+      const qCompact = compactSearchStr(cleanQ);
+      const qAlpha = alphaNumSearchStr(cleanQ);
       const allMatches = [];
+
+      const isTextMatch = (str) => {
+        if (!str) return false;
+        const sLower = str.toLowerCase();
+        if (sLower.includes(cleanQ)) return true;
+        if (qCompact && compactSearchStr(sLower).includes(qCompact)) return true;
+        if (qAlpha.length >= 3 && alphaNumSearchStr(sLower).includes(qAlpha)) return true;
+        return false;
+      };
 
       try {
         for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
@@ -217,11 +229,18 @@ export const InteractivePdfDocumentViewer = ({
             pageTextDataRef.current[pageNum] = textData;
           }
 
-          // Check each text item on this page
+          // Check each text item (and adjacent pair on the same line) on this page
           for (let itemIdx = 0; itemIdx < textData.items.length; itemIdx++) {
             const item = textData.items[itemIdx];
-            const strLower = (item.str || '').toLowerCase();
-            if (strLower.includes(cleanQ)) {
+            const nextItem = textData.items[itemIdx + 1];
+            const sameLine =
+              nextItem &&
+              item.transform &&
+              nextItem.transform &&
+              Math.abs(item.transform[5] - nextItem.transform[5]) <= 4;
+            const pairStr = sameLine ? `${item.str || ''} ${nextItem.str || ''}` : '';
+
+            if (isTextMatch(item.str) || (pairStr && !isTextMatch(nextItem.str) && isTextMatch(pairStr))) {
               allMatches.push({
                 pageNum,
                 itemIdx,
@@ -233,11 +252,7 @@ export const InteractivePdfDocumentViewer = ({
         }
 
         setMatches(allMatches);
-        if (allMatches.length > 0) {
-          setCurrentMatchIdx(0);
-        } else {
-          setCurrentMatchIdx(0);
-        }
+        setCurrentMatchIdx(0);
       } catch (err) {
         console.error('[In-Document Search Error]', err);
       } finally {
@@ -644,14 +659,32 @@ const PdfPageRenderer = ({
 
     const viewport = viewportObj;
 
-    // 1. Calculate highlights for this page if searchTerm exists
+    // 1. Calculate highlights for this page if searchTerm exists (supports space-less queries)
     if (searchTerm && searchTerm.trim()) {
       const cleanQ = searchTerm.trim().toLowerCase();
+      const qCompact = compactSearchStr(cleanQ);
+      const qAlpha = alphaNumSearchStr(cleanQ);
       const pMatches = [];
 
+      const isTextMatch = (str) => {
+        if (!str) return false;
+        const sLower = str.toLowerCase();
+        if (sLower.includes(cleanQ)) return true;
+        if (qCompact && compactSearchStr(sLower).includes(qCompact)) return true;
+        if (qAlpha.length >= 3 && alphaNumSearchStr(sLower).includes(qAlpha)) return true;
+        return false;
+      };
+
       textData.items.forEach((item, itemIdx) => {
-        const strLower = (item.str || '').toLowerCase();
-        if (strLower.includes(cleanQ)) {
+        const nextItem = textData.items[itemIdx + 1];
+        const sameLine =
+          nextItem &&
+          item.transform &&
+          nextItem.transform &&
+          Math.abs(item.transform[5] - nextItem.transform[5]) <= 4;
+        const pairStr = sameLine ? `${item.str || ''} ${nextItem.str || ''}` : '';
+
+        if (isTextMatch(item.str) || (pairStr && !isTextMatch(nextItem.str) && isTextMatch(pairStr))) {
           const rect = getItemRect(viewport, item, scale);
           if (rect) {
             const globalIdx = matches.findIndex(
