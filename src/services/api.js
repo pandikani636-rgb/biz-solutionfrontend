@@ -77,9 +77,16 @@ export const getAssetUrl = (assetPath) => {
     assetPath.startsWith('/catalogs/') ||
     assetPath === '/sample-catalog.pdf' ||
     assetPath.startsWith('/bannerImages/') ||
+    assetPath.startsWith('/banners/') ||
+    assetPath.startsWith('/bearings/') ||
+    assetPath.startsWith('/belts/') ||
+    assetPath.startsWith('/brands/') ||
     assetPath.startsWith('/logos/') ||
     assetPath.startsWith('/icons/') ||
-    assetPath === '/bm-logo.png'
+    assetPath === '/bm-logo.png' ||
+    assetPath === '/balumuni-visiting-card.png' ||
+    assetPath === '/industrial-equipments-services.png' ||
+    assetPath === '/invoice-footer-banner.png'
   ) {
     return assetPath;
   }

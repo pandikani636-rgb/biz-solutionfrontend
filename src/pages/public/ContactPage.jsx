@@ -243,22 +243,22 @@ export const ContactPage = () => {
                       : 'text-slate-600 hover:text-navy'
                   }`}
                 >
-                  Backside View
+                  Partners &amp; Services
                 </button>
               </div>
             </div>
             <div
               onClick={() => setCardSide((prev) => (prev === 'front' ? 'back' : 'front'))}
               className="rounded-2xl overflow-hidden border border-slate-200 shadow-xs bg-slate-50 cursor-pointer relative group"
-              title="Click to flip visiting card (Front / Backside view)"
+              title="Click to switch view (Visiting Card / Industrial Equipments & Services)"
             >
               <img
-                src={cardSide === 'front' ? '/balumuni-visiting-card.png' : '/balumuni-visiting-card-back.svg'}
-                alt={`Balumuni and Associates Corporate Card ${cardSide === 'front' ? 'Front' : 'Backside'} View`}
+                src={cardSide === 'front' ? '/balumuni-visiting-card.png' : '/industrial-equipments-services.png'}
+                alt={`Balumuni and Associates ${cardSide === 'front' ? 'Visiting Card' : 'Industrial Equipments & Services'}`}
                 className="w-full h-auto object-contain hover:scale-105 transition-smooth duration-500"
               />
               <span className="absolute bottom-2 right-2 bg-slate-950/80 backdrop-blur-xs text-[9px] font-bold text-amber-300 px-1.5 py-0.5 rounded border border-white/20 opacity-0 group-hover:opacity-100 transition-opacity">
-                {cardSide === 'front' ? 'Flip to Back ↺' : 'Flip to Front ↺'}
+                {cardSide === 'front' ? 'View Partners & Services ↺' : 'View Visiting Card ↺'}
               </span>
             </div>
           </div>

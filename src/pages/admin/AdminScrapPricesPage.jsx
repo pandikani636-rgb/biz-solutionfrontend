@@ -11,6 +11,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { useSite } from '../../context/SiteContext';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { Spinner } from '../../components/common/Spinner';
@@ -19,10 +20,32 @@ import { ScrapPriceTable } from '../../components/common/ScrapPriceTable';
 import { Pagination } from '../../components/common/Pagination';
 
 export const AdminScrapPricesPage = () => {
+  const { settings, refreshSiteData } = useSite();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [togglingCard, setTogglingCard] = useState(false);
   const [page, setPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
+
+  const isScrapCardEnabled = settings?.showScrapPriceCard !== false;
+
+  const handleToggleScrapCard = async () => {
+    const nextValue = !isScrapCardEnabled;
+    setTogglingCard(true);
+    try {
+      await adminService.updateSettings({ showScrapPriceCard: nextValue });
+      await refreshSiteData();
+      showToast(
+        nextValue
+          ? 'Homepage Scrap Rate Card enabled for users.'
+          : 'Homepage Scrap Rate Card disabled. Banner text is now centered.'
+      );
+    } catch (err) {
+      showErrorAlert('Toggle Failed', err.message);
+    } finally {
+      setTogglingCard(false);
+    }
+  };
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -154,6 +177,46 @@ export const AdminScrapPricesPage = () => {
             <span>Add New Material</span>
           </Button>
         </div>
+      </div>
+
+      {/* Enable / Disable Scrap Rate Card on Home Banner */}
+      <div className={`p-5 rounded-3xl border shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors ${
+        isScrapCardEnabled
+          ? 'bg-emerald-50/70 border-emerald-200'
+          : 'bg-amber-50/70 border-amber-200'
+      }`}>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
+              isScrapCardEnabled
+                ? 'bg-emerald-600 text-white'
+                : 'bg-amber-500 text-slate-950'
+            }`}>
+              {isScrapCardEnabled ? 'Enabled on Homepage' : 'Disabled on Homepage'}
+            </span>
+            <h3 className="text-sm font-extrabold text-navy">
+              Right-Side Scrap Rate Card Visibility (Home Banner)
+            </h3>
+          </div>
+          <p className="text-xs text-slate-600">
+            {isScrapCardEnabled
+              ? 'Visible on the right side of the home banner with the Next Slide arrow positioned on its left side.'
+              : 'Hidden on the user homepage. All banner text content is centered in the middle and the Next Slide arrow stays on the right edge.'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleToggleScrapCard}
+          disabled={togglingCard}
+          className={`inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl font-black text-xs shadow-sm transition-all cursor-pointer shrink-0 ${
+            isScrapCardEnabled
+              ? 'bg-rose-600 hover:bg-rose-700 text-white'
+              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+          } ${togglingCard ? 'opacity-60 cursor-wait' : ''}`}
+        >
+          <span>{togglingCard ? 'Updating...' : isScrapCardEnabled ? 'Disable on Home Page' : 'Enable on Home Page'}</span>
+        </button>
       </div>
 
       {/* Grid: Left Management Table (8 cols), Right Live Preview (4 cols) */}

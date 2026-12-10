@@ -37,6 +37,7 @@ import { CardSkeleton } from '../../components/common/Skeleton';
 import { formatCurrency } from '../../utils/formatters';
 import { ImageUploadSection } from '../../components/common/ImageUploadSection';
 import { useLanguage } from '../../context/LanguageContext';
+import { useSite } from '../../context/SiteContext';
 
 const iconMap = {
   CircleDot,
@@ -451,6 +452,8 @@ const defaultProductCategories = [
 
 export const HomePage = () => {
   const navigate = useNavigate();
+  const { settings } = useSite();
+  const showScrapCard = settings?.showScrapPriceCard !== false;
 
   const [banners, setBanners] = useState([]);
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
@@ -751,24 +754,33 @@ export const HomePage = () => {
         {/* Previous / Next Slide Controls */}
         <button
           onClick={handlePrevSlide}
-          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-blue-900/60 hover:bg-blue-900/90 text-white flex items-center justify-center border border-white/20 shadow-xl backdrop-blur-md opacity-80 hover:opacity-100 transition-all duration-200"
+          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-blue-900/60 hover:bg-blue-900/90 text-white flex items-center justify-center border border-white/20 shadow-xl backdrop-blur-md opacity-80 hover:opacity-100 transition-all duration-200 cursor-pointer"
           aria-label="Previous Slide"
         >
           <ChevronLeft className="w-4 h-4 sm:w-6 sm:h-6 text-accent" />
         </button>
-        <button
-          onClick={handleNextSlide}
-          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-blue-900/60 hover:bg-blue-900/90 text-white flex items-center justify-center border border-white/20 shadow-xl backdrop-blur-md opacity-80 hover:opacity-100 transition-all duration-200"
-          aria-label="Next Slide"
-        >
-          <ChevronRight className="w-4 h-4 sm:w-6 sm:h-6 text-accent" />
-        </button>
+        {!showScrapCard && (
+          <button
+            onClick={handleNextSlide}
+            className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-blue-900/60 hover:bg-blue-900/90 text-white flex items-center justify-center border border-white/20 shadow-xl backdrop-blur-md opacity-80 hover:opacity-100 transition-all duration-200 cursor-pointer"
+            aria-label="Next Slide"
+          >
+            <ChevronRight className="w-4 h-4 sm:w-6 sm:h-6 text-accent" />
+          </button>
+        )}
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-8 md:py-10 w-full">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className={showScrapCard ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-center' : 'flex items-center justify-center px-8 sm:px-12'}>
             
-            {/* Left: Dynamic Category-Based Card synced with Image Slider - Compact with Reduced Unwanted Space */}
-            <div key={activeBannerIdx} className="lg:col-span-6 space-y-3 sm:space-y-3.5 max-w-lg animate-fadeIn transition-all duration-500">
+            {/* Banner Text Content: Left-aligned when Scrap Card enabled, Centered when disabled */}
+            <div
+              key={activeBannerIdx}
+              className={
+                showScrapCard
+                  ? 'lg:col-span-6 space-y-3 sm:space-y-3.5 max-w-lg animate-fadeIn transition-all duration-500'
+                  : 'max-w-3xl mx-auto text-center flex flex-col items-center space-y-3.5 sm:space-y-4 animate-fadeIn transition-all duration-500'
+              }
+            >
               {/* Badge */}
               {currentBanner.badgeText && (
                 <div className="animate-fadeIn">
@@ -785,14 +797,14 @@ export const HomePage = () => {
               </h1>
 
               {/* Subtitle / Description Card - Compact & Reduced Unwanted Space */}
-              <div className="p-2.5 sm:p-3 rounded-xl bg-blue-950/75 backdrop-blur-md border border-white/20 shadow-lg max-w-md animate-fadeIn">
+              <div className={`p-2.5 sm:p-3 rounded-xl bg-blue-950/75 backdrop-blur-md border border-white/20 shadow-lg animate-fadeIn ${showScrapCard ? 'max-w-md' : 'max-w-2xl mx-auto'}`}>
                 <p className="text-white text-xs sm:text-[13px] leading-relaxed font-semibold drop-shadow-xs line-clamp-3">
                   {currentBanner.subtitle}
                 </p>
               </div>
 
               {/* Action Buttons - Request Quotation */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-0.5 animate-fadeIn">
+              <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-0.5 animate-fadeIn ${showScrapCard ? '' : 'justify-center'}`}>
                 <Link to={currentBanner.ctaLink || '/services'} className="w-full sm:w-auto">
                   <Button variant="accent" size="md" className="w-full font-bold inline-flex items-center justify-center gap-1.5 shadow-md hover:scale-[1.01] transition-smooth text-xs">
                     <span>{currentBanner.ctaText || 'Browse All Products'}</span>
@@ -808,7 +820,7 @@ export const HomePage = () => {
               </div>
 
               {/* Banner navigation indicator dots & slide counter */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className={`flex flex-wrap items-center gap-2 pt-1 ${showScrapCard ? '' : 'justify-center'}`}>
                 <span className="text-[11px] font-black text-amber-300 bg-blue-950/85 px-2.5 py-0.5 rounded-full border border-blue-400/30 shrink-0">
                   Slide {((activeBannerIdx % activeBannersList.length) + 1).toString().padStart(2, '0')} / {activeBannersList.length}
                 </span>
@@ -829,10 +841,21 @@ export const HomePage = () => {
               </div>
             </div>
 
-            {/* Right: Transparent 3 Columns x 10 Rows Scrap Material Price Table */}
-            <div className="lg:col-span-6 animate-fadeIn">
-              <ScrapPriceTable />
-            </div>
+            {/* Right: Scrap Price Card with Next Arrow positioned on the LEFT side of the div */}
+            {showScrapCard && (
+              <div className="lg:col-span-6 animate-fadeIn flex items-center justify-center lg:justify-end gap-2 sm:gap-3">
+                <button
+                  onClick={handleNextSlide}
+                  className="w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-blue-900/60 hover:bg-blue-900/90 text-white flex items-center justify-center border border-white/20 shadow-xl backdrop-blur-md opacity-80 hover:opacity-100 transition-all duration-200 shrink-0 cursor-pointer"
+                  aria-label="Next Slide"
+                >
+                  <ChevronRight className="w-4 h-4 sm:w-6 sm:h-6 text-accent" />
+                </button>
+                <div className="w-full max-w-[480px]">
+                  <ScrapPriceTable />
+                </div>
+              </div>
+            )}
 
           </div>
         </div>
@@ -1338,98 +1361,7 @@ export const HomePage = () => {
         </div>
       </section>
 
-      {/* 6. Special Spotlight: Timken All-Types & SKF Origin - Light Theme */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Timken Spotlight - Light Amber/Gold & Slate Card */}
-          <div className="bg-gradient-to-br from-amber-50/95 via-orange-50/70 to-white backdrop-blur-md rounded-3xl p-8 text-slate-900 relative overflow-hidden shadow-xl flex flex-col justify-between border border-amber-200/90 hover:border-amber-400 hover:shadow-2xl transition-all duration-300">
-            {/* Subtle background industrial bearing graphic */}
-            <div className="absolute inset-0 z-0 pointer-events-none">
-              <img
-                src="/bannerImages/timken.jpg"
-                alt="Timken Bearings"
-                className="w-full h-full object-cover object-center opacity-15"
-                onError={(e) => {
-                  e.target.src = '/bearings/img3.jpg';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-amber-50/95 via-amber-50/80 to-transparent" />
-            </div>
-
-            <div className="space-y-4 relative z-10">
-              <span className="bg-amber-500 text-slate-950 font-black text-xs px-3 py-1 rounded-md uppercase tracking-wider inline-block shadow-xs">
-                Timken Make — All Types Available
-              </span>
-              <h3 className="text-2xl font-black text-slate-950">
-                Featured 6313 Open Type & Full Timken Range
-              </h3>
-              <p className="text-xs text-slate-700 leading-relaxed font-medium">
-                Need tapered roller bearings, spherical roller bearings, or heavy duty pillow blocks? We supply <strong>all types of Timken bearings</strong> at 45% - 48% off MRP with free insured delivery.
-              </p>
-            </div>
-
-            <div className="pt-6 relative z-10 flex items-center gap-3">
-              <Link to="/services?brand=Timken">
-                <Button variant="accent" size="sm" className="font-bold inline-flex items-center gap-1.5 shadow-sm hover:scale-[1.02] transition-smooth">
-                  <span>Browse Timken Stock</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              </Link>
-              <Link to="/rfq">
-                <Button variant="secondary" size="sm" className="bg-white text-slate-800 hover:bg-amber-100 border border-amber-300 font-bold inline-flex items-center gap-1.5 shadow-xs hover:scale-[1.02] transition-smooth">
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Custom Timken RFQ</span>
-                </Button>
-              </Link>
-            </div>
-          </div>
-
-          {/* SKF Spotlight - Light Blue Theme Card */}
-          <div className="bg-gradient-to-br from-blue-50/95 via-sky-50/70 to-white backdrop-blur-md rounded-3xl p-8 text-slate-900 relative overflow-hidden shadow-xl flex flex-col justify-between border border-blue-200/90 hover:border-primary/60 hover:shadow-2xl transition-all duration-300">
-            {/* Transparent background image */}
-            <div className="absolute inset-0 z-0 pointer-events-none">
-              <img
-                src="/banners/img1.jpg"
-                alt="SKF industrial bearings"
-                className="w-full h-full object-cover object-center opacity-20"
-                onError={(e) => {
-                  e.target.src = '/bearings/img1.jpg';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-50/95 via-sky-50/80 to-transparent" />
-            </div>
-
-            <div className="space-y-4 relative z-10">
-              <span className="bg-blue-600 text-white font-black text-xs px-3 py-1 rounded-md uppercase tracking-wider inline-block shadow-xs">
-                SKF Make — National & International Stock
-              </span>
-              <h3 className="text-2xl font-black text-navy">
-                Genuine SKF 7322 & 7322 2X Angular Contact
-              </h3>
-              <p className="text-xs text-slate-700 leading-relaxed font-medium">
-                Choose between <strong>National (SKF India)</strong> and <strong>International (Imported European)</strong> inventory. Strict 10% discount from official SKF MRP with full QR certificate verification.
-              </p>
-            </div>
-
-            <div className="pt-6 relative z-10 flex items-center gap-3">
-              <Link to="/services?brand=SKF">
-                <Button variant="accent" size="sm" className="font-bold inline-flex items-center gap-1.5 shadow-sm hover:scale-[1.02] transition-smooth">
-                  <span>View SKF Bearings</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              </Link>
-              <Link to="/contact">
-                <Button variant="secondary" size="sm" className="bg-white text-slate-800 hover:bg-blue-100 border border-blue-300 font-bold inline-flex items-center gap-1.5 shadow-xs hover:scale-[1.02] transition-smooth">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Verify Authenticity</span>
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Featured Industrial Products & Category Explorer (With Search & Freeze Effect Container) */}
+      {/* 6. Featured Industrial Products & Category Explorer (With Search & Freeze Effect Container) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="bg-gradient-to-br from-white/95 via-sky-50/70 to-blue-50/60 backdrop-blur-md rounded-3xl p-6 sm:p-10 border border-blue-200/80 shadow-[0_16px_45px_-12px_rgba(37,99,235,0.12)] relative overflow-hidden">
           {/* Subtle ice / freeze ambient accent */}

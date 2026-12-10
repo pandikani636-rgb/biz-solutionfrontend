@@ -14,9 +14,7 @@ import {
   LayoutDashboard,
   ArrowRight,
   Ticket,
-  HardHat,
   TrainFront,
-  LogIn,
   ShoppingBag,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -70,7 +68,7 @@ export const Navbar = () => {
   };
 
   const navLinkClass = ({ isActive }) =>
-    `px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-xl text-sm md:text-[15px] lg:text-base font-extrabold tracking-tight transition-all inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+    `px-2.5 lg:px-3.5 py-2 rounded-xl text-xs lg:text-sm xl:text-[15px] font-extrabold tracking-tight transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
       isActive
         ? 'text-primary bg-blue-100/80 font-black shadow-sm ring-1 ring-primary/20'
         : 'text-slate-700 hover:text-primary hover:bg-white'
@@ -81,103 +79,30 @@ export const Navbar = () => {
       isActive ? 'bg-blue-50 text-primary font-bold' : 'text-slate-800 hover:bg-slate-50'
     }`;
 
+  const companyName = settings?.siteName || 'BALUMUNI AND ASSOCIATES';
+  const contactPhone = settings?.contactPhone || '+91 74184 23238';
+  const contactEmail = settings?.contactEmail || 'balumuniandassociates@gmail.com';
+  const gstin = settings?.gstin || '33HONPK5547G2ZK';
+
   return (
     <>
-      {/* 1. Top Utility Info Bar (Tablet & Desktop) */}
-      <div className="bg-gradient-to-r from-blue-800 via-blue-700 to-blue-800 text-white hidden md:flex items-center min-h-[60px] lg:min-h-[66px] border-b border-blue-600/40 select-none font-bold print:hidden">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 lg:py-4 flex items-center justify-between gap-4 text-xs lg:text-sm">
-          {/* Left: Tagline, Phone & Email */}
-          <div className="flex items-center gap-3 lg:gap-4 flex-nowrap whitespace-nowrap min-w-0">
-            <span className="text-white font-extrabold tracking-wide whitespace-nowrap drop-shadow-sm hidden xl:inline">
-              Industrial Power Transmission &amp; Bearings
-            </span>
-
-            <span className="text-blue-300 font-normal hidden xl:inline">|</span>
-
-            <a
-              href="tel:+917418423238"
-              className="inline-flex items-center gap-2 text-amber-300 hover:text-yellow-200 text-sm md:text-base lg:text-lg font-black font-mono tracking-wide transition-colors whitespace-nowrap"
-              title="Official Sales Hotline"
-            >
-              <Phone className="w-4 h-4 lg:w-5 lg:h-5 text-amber-300 shrink-0" />
-              <span>+91 74184 23238</span>
-            </a>
-
-            <span className="text-blue-300 font-normal">|</span>
-
-            <a
-              href="mailto:balumuniandassociates@gmail.com"
-              className="inline-flex items-center gap-1.5 text-white hover:text-amber-200 transition-colors whitespace-nowrap font-semibold"
-              title="Official Business Email"
-            >
-              <Mail className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>balumuniandassociates@gmail.com</span>
-            </a>
-          </div>
-
-          
-
-          {/* Right: GSTIN & Portal Link */}
-          <div className="flex items-center gap-3 lg:gap-4 flex-nowrap whitespace-nowrap shrink-0">
-            <span className="inline-flex items-center gap-2 text-amber-300 text-sm md:text-base lg:text-lg font-black font-mono tracking-wide whitespace-nowrap">
-              <span>GSTIN:</span>
-              <span>33HONPK5547G2ZK</span>
-            </span>
-
-            <span className="text-blue-300 font-normal">|</span>
-
-            {isAdmin ? (
-              <Link
-                to="/admin"
-                className="text-amber-300 hover:text-yellow-200 font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-              >
-                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                <span>Admin Console</span>
-              </Link>
-            ) : isAuthenticated ? (
-              <Link
-                to="/customer"
-                className="text-amber-300 hover:text-yellow-200 font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-              >
-                <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-                <span>Customer Portal</span>
-              </Link>
-            ) : (
-              <Link
-                to="/login"
-                className="text-amber-300 hover:text-yellow-200 font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                title="Client Portal Login"
-              >
-                <LogIn className="w-3.5 h-3.5 shrink-0" />
-                <span>Client Login</span>
-              </Link>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Sticky Header + Dedicated Navigation Bar */}
-      <header
-        className={`sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b transition-all duration-200 select-none print:hidden ${
-          isScrolled ? 'shadow-md border-slate-300' : 'shadow-sm border-slate-200'
-        }`}
-      >
-        {/* Brand & Actions Row */}
-        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4 relative">
-          {/* Brand Lockup: Clickable to navigate to Home Page, uniform font style for entire heading */}
+      {/* 1. Top Brand & Info Bar (Logo + Company Name on Left; Phone + GSTIN with Email below GST on Right) */}
+      <div className="bg-gradient-to-r from-blue-900 via-blue-800 to-blue-900 text-white hidden md:flex items-center border-b border-blue-600/40 select-none print:hidden">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-3 flex items-center justify-between gap-4">
+          {/* Left: Logo & Company Name moved up */}
           <Link
             to="/"
             onClick={() => {
               setIsMobileMenuOpen(false);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="relative z-10 inline-flex items-center gap-2 sm:gap-3 group shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-3 group shrink-0 cursor-pointer"
             title="Go to Home Page"
           >
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center shadow-sm group-hover:border-primary/40 group-hover:shadow-md transition-all shrink-0">
+            <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-white border border-white/30 p-1 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform shrink-0">
               <img
                 src={getAssetUrl(settings?.logo || '/bm-logo.png') || '/bm-logo.png'}
-                alt={settings?.siteName || 'Balumuni and Associates Logo'}
+                alt={`${companyName} Logo`}
                 className="w-full h-full object-contain"
                 onError={(e) => {
                   e.target.onerror = null;
@@ -185,141 +110,81 @@ export const Navbar = () => {
                 }}
               />
             </div>
-            <span className="font-sans text-[#0F3D68] group-hover:text-blue-800 text-[11px] sm:text-base md:text-lg lg:text-xl font-black tracking-wide leading-tight transition-colors select-none uppercase whitespace-nowrap">
-              BALUMUNI AND ASSOCIATES
+            <div className="flex flex-col">
+              <span className="font-sans text-amber-300 group-hover:text-yellow-200 text-base md:text-lg lg:text-xl font-black tracking-wide leading-tight transition-colors uppercase whitespace-nowrap drop-shadow-xs">
+                {companyName}
+              </span>
+              <span className="text-[10px] lg:text-[11px] text-blue-100 font-semibold tracking-wider uppercase hidden lg:block">
+                {settings?.footerTagLine || 'Industrial Power Transmission & Bearings'}
+              </span>
+            </div>
+          </Link>
+
+          {/* Right: Phone + GSTIN & Email stacked directly below GST */}
+          <div className="flex items-center gap-4 lg:gap-5 shrink-0">
+            <a
+              href={`tel:${contactPhone.replace(/[^0-9+]/g, '')}`}
+              className="inline-flex items-center gap-2 text-amber-300 hover:text-yellow-200 text-sm lg:text-base font-black font-mono tracking-wide transition-colors whitespace-nowrap"
+              title="Official Sales Hotline"
+            >
+              <Phone className="w-4 h-4 lg:w-5 lg:h-5 text-amber-300 shrink-0" />
+              <span>{contactPhone}</span>
+            </a>
+
+            <span className="text-blue-400/70 font-normal">|</span>
+
+            <div className="flex flex-col items-end leading-tight gap-0.5">
+              <span className="inline-flex items-center gap-1.5 text-amber-300 text-xs lg:text-sm font-black font-mono tracking-wide whitespace-nowrap">
+                <span>GSTIN:</span>
+                <span>{gstin}</span>
+              </span>
+              <a
+                href={`mailto:${contactEmail}`}
+                className="inline-flex items-center gap-1.5 text-white hover:text-amber-200 transition-colors whitespace-nowrap text-xs lg:text-[13px] font-semibold"
+                title="Official Business Email"
+              >
+                <Mail className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>{contactEmail}</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Sticky Navigation Bar (Lower Nav Bar with Links + Cart + Login; Mobile Compact Bar on < md) */}
+      <header
+        className={`sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b transition-all duration-200 select-none print:hidden ${
+          isScrolled ? 'shadow-md border-slate-300' : 'shadow-sm border-slate-200'
+        }`}
+      >
+        {/* Mobile Header Row (< md only) */}
+        <div className="md:hidden w-full max-w-[1440px] mx-auto px-3 h-16 flex items-center justify-between gap-2">
+          <Link
+            to="/"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="inline-flex items-center gap-2 shrink-0 cursor-pointer min-w-0"
+            title="Go to Home Page"
+          >
+            <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center shadow-sm shrink-0">
+              <img
+                src={getAssetUrl(settings?.logo || '/bm-logo.png') || '/bm-logo.png'}
+                alt={`${companyName} Logo`}
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  e.target.onerror = null;
+                  e.target.src = '/bm-logo.png';
+                }}
+              />
+            </div>
+            <span className="font-sans text-[#0F3D68] text-[11px] sm:text-sm font-black tracking-wide leading-tight uppercase truncate">
+              {companyName}
             </span>
           </Link>
 
-          {/* Desktop & Tablet Right Action Cluster */}
-          <div className="hidden md:flex items-center gap-2.5 shrink-0 whitespace-nowrap">
-            <button
-              type="button"
-              onClick={openCart}
-              className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs lg:text-sm font-extrabold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 shadow-sm transition-all cursor-pointer select-none shrink-0"
-              title="View Quotation Cart"
-            >
-              <ShoppingBag className="w-4 h-4 text-primary shrink-0" />
-              <span>Cart</span>
-              {totalItemCount > 0 && (
-                <span className="bg-amber-400 text-slate-950 font-black text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-sm">
-                  {totalItemCount}
-                </span>
-              )}
-            </button>
-
-            {isAuthenticated ? (
-              <div ref={userDropdownRef} className="relative shrink-0 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => setIsUserDropdownOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 p-1 pl-2.5 rounded-full border border-slate-200 hover:border-slate-300 transition-colors bg-slate-50 hover:bg-white whitespace-nowrap cursor-pointer shadow-sm"
-                >
-                  <span className="text-xs font-bold text-slate-800 max-w-[110px] lg:max-w-[150px] truncate whitespace-nowrap">
-                    {user?.name || 'My Account'}
-                  </span>
-                  <div className="w-7 h-7 rounded-full bg-blue-100 text-primary border border-blue-200 flex items-center justify-center font-bold shrink-0">
-                    <User className="w-3.5 h-3.5" />
-                  </div>
-                </button>
-
-                {isUserDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-50 animate-fadeIn whitespace-normal">
-                    <div className="px-3 py-2 border-b border-slate-100">
-                      <p className="text-xs font-bold text-slate-900 truncate">{user?.name || 'Customer'}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{user?.email || ''}</p>
-                      <span className="inline-block mt-1 text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        {user?.pricingTier === 'new_user' ? 'Wholesale Tier' : 'B2B Client'}
-                      </span>
-                    </div>
-
-                    <div className="py-1 space-y-0.5">
-                      <Link
-                        to="/customer"
-                        onClick={() => setIsUserDropdownOpen(false)}
-                        className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold text-slate-800 hover:text-primary hover:bg-slate-50 rounded-xl transition-colors"
-                      >
-                        <LayoutDashboard className="w-4 h-4 text-primary" />
-                        <span>{t('nav_dashboard') || 'Dashboard'}</span>
-                      </Link>
-
-                      <Link
-                        to="/customer/bookings"
-                        onClick={() => setIsUserDropdownOpen(false)}
-                        className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
-                      >
-                        <Calendar className="w-4 h-4 text-slate-400" />
-                        <span>{t('nav_my_orders') || 'Orders & Invoices'}</span>
-                      </Link>
-
-                      <Link
-                        to="/customer/ticket-bookings"
-                        onClick={() => setIsUserDropdownOpen(false)}
-                        className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
-                      >
-                        <Ticket className="w-4 h-4 text-slate-400" />
-                        <span>My Ticket Bookings</span>
-                      </Link>
-
-                      <Link
-                        to="/customer/profile"
-                        onClick={() => setIsUserDropdownOpen(false)}
-                        className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
-                      >
-                        <User className="w-4 h-4 text-slate-400" />
-                        <span>{t('nav_profile') || 'Company Profile'}</span>
-                      </Link>
-
-                      {isAdmin && (
-                        <Link
-                          to="/admin"
-                          onClick={() => setIsUserDropdownOpen(false)}
-                          className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 rounded-xl transition-colors"
-                        >
-                          <ShieldAlert className="w-4 h-4 text-primary" />
-                          <span>{t('nav_admin') || 'Admin Console'}</span>
-                        </Link>
-                      )}
-                    </div>
-
-                    <div className="h-px bg-slate-100 my-1" />
-
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      <span>{t('nav_logout') || 'Sign Out'}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-                <Link to="/login" className="shrink-0 whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs lg:text-sm font-black bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-500 shadow-sm hover:shadow-md active:scale-95 transition-all cursor-pointer select-none"
-                    title="Sign In to Account"
-                  >
-                    <User className="w-3.5 h-3.5 text-slate-950 shrink-0" />
-                    <span>{t('nav_login') || 'Login'}</span>
-                  </button>
-                </Link>
-                <Link to="/register" className="shrink-0 whitespace-nowrap inline-flex">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs lg:text-sm font-black bg-blue-700 hover:bg-blue-800 text-white border border-blue-800 shadow-sm hover:shadow-md active:scale-95 transition-all cursor-pointer select-none"
-                  >
-                    <span>{t('nav_signup') || t('nav_register') || 'Sign Up'}</span>
-                  </button>
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Mobile Actions (< md) */}
-          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={openCart}
@@ -337,36 +202,26 @@ export const Navbar = () => {
 
             {isAuthenticated ? (
               <Link
-                to="/customer"
+                to={isAdmin ? '/admin' : '/customer'}
                 className="flex items-center gap-1.5 p-1 px-2 rounded-full border border-blue-200 bg-blue-50 shrink-0 text-xs font-bold text-blue-900"
                 title="My Dashboard"
               >
                 <div className="w-6 h-6 rounded-full bg-blue-100 text-primary border border-blue-200 flex items-center justify-center font-bold shrink-0">
                   <User className="w-3.5 h-3.5" />
                 </div>
-                <span className="hidden sm:inline font-bold">Dashboard</span>
+                <span className="hidden sm:inline font-bold">{isAdmin ? 'Admin' : 'Dashboard'}</span>
               </Link>
             ) : (
-              <div className="flex items-center gap-1 shrink-0">
-                <Link to="/login" className="shrink-0 whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-500 shadow-sm cursor-pointer active:scale-95 transition-all"
-                    title="Sign In"
-                  >
-                    <User className="w-3 h-3 text-slate-950 shrink-0" />
-                    <span>Login</span>
-                  </button>
-                </Link>
-                <Link to="/register" className="hidden sm:inline-flex shrink-0 whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-black bg-blue-700 hover:bg-blue-800 text-white border border-blue-800 shadow-sm cursor-pointer active:scale-95 transition-all"
-                  >
-                    <span>Sign Up</span>
-                  </button>
-                </Link>
-              </div>
+              <Link to="/login" className="shrink-0 whitespace-nowrap">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-500 shadow-sm cursor-pointer active:scale-95 transition-all"
+                  title="Sign In"
+                >
+                  <User className="w-3 h-3 text-slate-950 shrink-0" />
+                  <span>{t('nav_login') || 'Login'}</span>
+                </button>
+              </Link>
             )}
 
             <button
@@ -381,155 +236,276 @@ export const Navbar = () => {
           </div>
         </div>
 
-        {/* Dedicated Horizontal Navigation Bar (Always visible on md+ tablets, laptops & desktops) */}
-        <div className="hidden md:block border-t border-slate-200/80 bg-slate-50/95">
+        {/* Desktop & Tablet Lower Navigation Bar (md+) with Links + Cart + Login */}
+        <div className="hidden md:block bg-slate-50/95">
           <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-            <nav
-              aria-label="Main navigation"
-              className="flex items-center justify-center flex-wrap gap-1.5 lg:gap-3 xl:gap-4 py-3.5 lg:py-4 min-h-[74px] lg:min-h-[82px]"
-            >
-              <NavLink to="/" end className={navLinkClass}>
-                <span>{t('nav_home') || 'Home'}</span>
-              </NavLink>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsCategoryDropdownOpen(false);
-                  const footerEl = document.getElementById('footer') || document.querySelector('footer');
-                  if (footerEl) footerEl.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className={navLinkClass({ isActive: false })}
+            <div className="flex items-center justify-between gap-2 lg:gap-4 py-2.5 lg:py-3 min-h-[62px] lg:min-h-[68px]">
+              {/* Navigation Links */}
+              <nav
+                aria-label="Main navigation"
+                className="flex items-center flex-wrap gap-1 lg:gap-2 xl:gap-3"
               >
-                <span>{t('nav_about') || 'About Us'}</span>
-              </button>
+                <NavLink to="/" end className={navLinkClass}>
+                  <span>{t('nav_home') || 'Home'}</span>
+                </NavLink>
 
-              {/* Products Catalog with Direct Link & Category Dropdown */}
-              <div
-                ref={categoryDropdownRef}
-                className="relative shrink-0 whitespace-nowrap"
-                onMouseEnter={() => setIsCategoryDropdownOpen(true)}
-                onMouseLeave={() => setIsCategoryDropdownOpen(false)}
-              >
-                <div className="flex items-center">
-                  <NavLink to="/services" className={navLinkClass}>
-                    <span>{t('nav_products') || 'Products Catalog'}</span>
-                  </NavLink>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setIsCategoryDropdownOpen((prev) => !prev);
-                    }}
-                    className="p-1 text-slate-500 hover:text-primary rounded-lg ml-0.5 cursor-pointer"
-                    aria-expanded={isCategoryDropdownOpen}
-                    aria-label="Toggle product categories"
-                  >
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                        isCategoryDropdownOpen ? 'rotate-180 text-primary' : ''
-                      }`}
-                    />
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsCategoryDropdownOpen(false);
+                    const footerEl = document.getElementById('footer') || document.querySelector('footer');
+                    if (footerEl) footerEl.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className={navLinkClass({ isActive: false })}
+                >
+                  <span>{t('nav_about') || 'About Us'}</span>
+                </button>
+
+                {/* Products Catalog with Direct Link & Category Dropdown */}
+                <div
+                  ref={categoryDropdownRef}
+                  className="relative shrink-0 whitespace-nowrap"
+                  onMouseEnter={() => setIsCategoryDropdownOpen(true)}
+                  onMouseLeave={() => setIsCategoryDropdownOpen(false)}
+                >
+                  <div className="flex items-center">
+                    <NavLink to="/services" className={navLinkClass}>
+                      <span>{t('nav_products') || 'Products Catalog'}</span>
+                    </NavLink>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsCategoryDropdownOpen((prev) => !prev);
+                      }}
+                      className="p-1 text-slate-500 hover:text-primary rounded-lg ml-0.5 cursor-pointer"
+                      aria-expanded={isCategoryDropdownOpen}
+                      aria-label="Toggle product categories"
+                    >
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                          isCategoryDropdownOpen ? 'rotate-180 text-primary' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {isCategoryDropdownOpen && (
+                    <div
+                      className="absolute top-full left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-fadeIn whitespace-normal"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Link
+                        to="/services"
+                        onClick={() => setIsCategoryDropdownOpen(false)}
+                        className="flex items-center justify-between px-3.5 py-2.5 text-xs font-bold text-primary hover:bg-blue-50 rounded-xl transition-colors"
+                      >
+                        <span>Explore Complete Catalog</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                      <div className="h-px bg-slate-100 my-1" />
+                      <div className="max-h-64 overflow-y-auto space-y-0.5">
+                        {(categories || []).length > 0 ? (
+                          categories.map((cat) => (
+                            <Link
+                              key={cat._id}
+                              to={`/services?category=${cat._id}`}
+                              onClick={() => setIsCategoryDropdownOpen(false)}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl transition-colors"
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                              <span className="truncate">{cat.name}</span>
+                            </Link>
+                          ))
+                        ) : (
+                          <>
+                            <Link
+                              to="/services?search=Bearing"
+                              onClick={() => setIsCategoryDropdownOpen(false)}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                              <span>Bearings</span>
+                            </Link>
+                            <Link
+                              to="/services?search=Belt"
+                              onClick={() => setIsCategoryDropdownOpen(false)}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                              <span>Belts &amp; Transmission</span>
+                            </Link>
+                            <Link
+                              to="/services?search=Motor"
+                              onClick={() => setIsCategoryDropdownOpen(false)}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                              <span>Electric Motors</span>
+                            </Link>
+                            <Link
+                              to="/services?search=Gear"
+                              onClick={() => setIsCategoryDropdownOpen(false)}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                              <span>Gears &amp; Drives</span>
+                            </Link>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {isCategoryDropdownOpen && (
-                  <div
-                    className="absolute top-full left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-fadeIn whitespace-normal"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Link
-                      to="/services"
-                      onClick={() => setIsCategoryDropdownOpen(false)}
-                      className="flex items-center justify-between px-3.5 py-2.5 text-xs font-bold text-primary hover:bg-blue-50 rounded-xl transition-colors"
+                <NavLink to="/mrp-pricing" className={navLinkClass}>
+                  <span>{t('nav_mrp_discounts') || 'MRP Discounts'}</span>
+                </NavLink>
+
+                <NavLink to="/rfq" className={navLinkClass}>
+                  <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
+                  <span>{t('nav_rfq') || 'Request RFQ'}</span>
+                </NavLink>
+
+                <NavLink to="/ticket-booking" className={navLinkClass}>
+                  <TrainFront className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>Travel Desk</span>
+                </NavLink>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsCategoryDropdownOpen(false);
+                    const footerEl = document.getElementById('footer') || document.querySelector('footer');
+                    if (footerEl) footerEl.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className={navLinkClass({ isActive: false })}
+                >
+                  <span>{t('nav_contact') || 'Contact'}</span>
+                </button>
+              </nav>
+
+              {/* Moved Cart & Login Actions into the Lower Nav Bar (Sign Up removed) */}
+              <div className="flex items-center gap-2 lg:gap-2.5 shrink-0 whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={openCart}
+                  className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs lg:text-sm font-extrabold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 shadow-sm transition-all cursor-pointer select-none shrink-0"
+                  title="View Quotation Cart"
+                >
+                  <ShoppingBag className="w-4 h-4 text-primary shrink-0" />
+                  <span>Cart</span>
+                  {totalItemCount > 0 && (
+                    <span className="bg-amber-400 text-slate-950 font-black text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-sm">
+                      {totalItemCount}
+                    </span>
+                  )}
+                </button>
+
+                {isAuthenticated ? (
+                  <div ref={userDropdownRef} className="relative shrink-0 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => setIsUserDropdownOpen((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 p-1 pl-2.5 rounded-full border border-slate-200 hover:border-slate-300 transition-colors bg-white whitespace-nowrap cursor-pointer shadow-sm"
                     >
-                      <span>Explore Complete Catalog</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                    <div className="h-px bg-slate-100 my-1" />
-                    <div className="max-h-64 overflow-y-auto space-y-0.5">
-                      {(categories || []).length > 0 ? (
-                        categories.map((cat) => (
+                      <span className="text-xs font-bold text-slate-800 max-w-[110px] lg:max-w-[150px] truncate whitespace-nowrap">
+                        {user?.name || 'My Account'}
+                      </span>
+                      <div className="w-7 h-7 rounded-full bg-blue-100 text-primary border border-blue-200 flex items-center justify-center font-bold shrink-0">
+                        <User className="w-3.5 h-3.5" />
+                      </div>
+                    </button>
+
+                    {isUserDropdownOpen && (
+                      <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-50 animate-fadeIn whitespace-normal">
+                        <div className="px-3 py-2 border-b border-slate-100">
+                          <p className="text-xs font-bold text-slate-900 truncate">{user?.name || 'Customer'}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{user?.email || ''}</p>
+                          <span className="inline-block mt-1 text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            {user?.pricingTier === 'new_user' ? 'Wholesale Tier' : 'B2B Client'}
+                          </span>
+                        </div>
+
+                        <div className="py-1 space-y-0.5">
                           <Link
-                            key={cat._id}
-                            to={`/services?category=${cat._id}`}
-                            onClick={() => setIsCategoryDropdownOpen(false)}
-                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl transition-colors"
+                            to="/customer"
+                            onClick={() => setIsUserDropdownOpen(false)}
+                            className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-semibold text-slate-800 hover:text-primary hover:bg-slate-50 rounded-xl transition-colors"
                           >
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                            <span className="truncate">{cat.name}</span>
+                            <LayoutDashboard className="w-4 h-4 text-primary" />
+                            <span>{t('nav_dashboard') || 'Dashboard'}</span>
                           </Link>
-                        ))
-                      ) : (
-                        <>
+
                           <Link
-                            to="/services?search=Bearing"
-                            onClick={() => setIsCategoryDropdownOpen(false)}
-                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
+                            to="/customer/bookings"
+                            onClick={() => setIsUserDropdownOpen(false)}
+                            className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                           >
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                            <span>Bearings</span>
+                            <Calendar className="w-4 h-4 text-slate-400" />
+                            <span>{t('nav_my_orders') || 'Orders & Invoices'}</span>
                           </Link>
+
                           <Link
-                            to="/services?search=Belt"
-                            onClick={() => setIsCategoryDropdownOpen(false)}
-                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
+                            to="/customer/ticket-bookings"
+                            onClick={() => setIsUserDropdownOpen(false)}
+                            className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                           >
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                            <span>Belts &amp; Transmission</span>
+                            <Ticket className="w-4 h-4 text-slate-400" />
+                            <span>My Ticket Bookings</span>
                           </Link>
+
                           <Link
-                            to="/services?search=Motor"
-                            onClick={() => setIsCategoryDropdownOpen(false)}
-                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
+                            to="/customer/profile"
+                            onClick={() => setIsUserDropdownOpen(false)}
+                            className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                           >
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                            <span>Electric Motors</span>
+                            <User className="w-4 h-4 text-slate-400" />
+                            <span>{t('nav_profile') || 'Company Profile'}</span>
                           </Link>
-                          <Link
-                            to="/services?search=Gear"
-                            onClick={() => setIsCategoryDropdownOpen(false)}
-                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
-                          >
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                            <span>Gears &amp; Drives</span>
-                          </Link>
-                        </>
-                      )}
-                    </div>
+
+                          {isAdmin && (
+                            <Link
+                              to="/admin"
+                              onClick={() => setIsUserDropdownOpen(false)}
+                              className="inline-flex items-center gap-2 w-full px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 rounded-xl transition-colors"
+                            >
+                              <ShieldAlert className="w-4 h-4 text-primary" />
+                              <span>{t('nav_admin') || 'Admin Console'}</span>
+                            </Link>
+                          )}
+                        </div>
+
+                        <div className="h-px bg-slate-100 my-1" />
+
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          <span>{t('nav_logout') || 'Sign Out'}</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
+                ) : (
+                  <Link to="/login" className="shrink-0 whitespace-nowrap">
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs lg:text-sm font-black bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-500 shadow-sm hover:shadow-md active:scale-95 transition-all cursor-pointer select-none"
+                      title="Sign In to Account"
+                    >
+                      <User className="w-3.5 h-3.5 text-slate-950 shrink-0" />
+                      <span>{t('nav_login') || 'Login'}</span>
+                    </button>
+                  </Link>
                 )}
               </div>
-
-              <NavLink to="/mrp-pricing" className={navLinkClass}>
-                <span>{t('nav_mrp_discounts') || 'MRP Discounts'}</span>
-              </NavLink>
-
-              <NavLink to="/rfq" className={navLinkClass}>
-                <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
-                <span>{t('nav_rfq') || 'Request RFQ'}</span>
-              </NavLink>
-
-              <NavLink to="/ticket-booking" className={navLinkClass}>
-                <TrainFront className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>Travel Desk</span>
-              </NavLink>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsCategoryDropdownOpen(false);
-                  const footerEl = document.getElementById('footer') || document.querySelector('footer');
-                  if (footerEl) footerEl.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className={navLinkClass({ isActive: false })}
-              >
-                <span>{t('nav_contact') || 'Contact'}</span>
-              </button>
-            </nav>
+            </div>
           </div>
         </div>
 
@@ -537,21 +513,14 @@ export const Navbar = () => {
         {isMobileMenuOpen && (
           <div className="md:hidden bg-white border-t border-slate-200 px-4 pt-3 pb-8 space-y-3 animate-fadeIn shadow-xl max-h-[calc(100vh-4.5rem)] overflow-y-auto overscroll-contain">
             {!isAuthenticated ? (
-              <div className="grid grid-cols-2 gap-2 p-2 bg-slate-50 rounded-2xl border border-slate-200 shadow-sm">
+              <div className="p-2 bg-slate-50 rounded-2xl border border-slate-200 shadow-sm">
                 <Link
                   to="/login"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm transition-colors"
+                  className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm transition-colors w-full"
                 >
                   <User className="w-3.5 h-3.5" />
-                  <span>Login</span>
-                </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center justify-center py-2.5 rounded-xl text-xs font-black bg-blue-700 hover:bg-blue-800 text-white shadow-sm transition-colors"
-                >
-                  <span>Sign Up</span>
+                  <span>{t('nav_login') || 'Login'}</span>
                 </Link>
               </div>
             ) : (
@@ -623,14 +592,14 @@ export const Navbar = () => {
 
             <div className="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
               <a
-                href="tel:+917418423238"
+                href={`tel:${contactPhone.replace(/[^0-9+]/g, '')}`}
                 className="flex items-center justify-center gap-1.5 py-2 px-3 bg-blue-50 rounded-xl text-primary font-bold"
               >
                 <Phone className="w-3.5 h-3.5" />
                 <span>Call Sales</span>
               </a>
               <a
-                href="mailto:balumuniandassociates@gmail.com"
+                href={`mailto:${contactEmail}`}
                 className="flex items-center justify-center gap-1.5 py-2 px-3 bg-slate-100 rounded-xl text-slate-800 font-bold"
               >
                 <Mail className="w-3.5 h-3.5" />
