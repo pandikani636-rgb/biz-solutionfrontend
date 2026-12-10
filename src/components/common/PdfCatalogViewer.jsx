@@ -34,6 +34,7 @@ import { showSuccessAlert, showErrorAlert, showToast } from '../../utils/alerts'
 import { contentService } from '../../services/contentService';
 import { BalumuniInvoice } from './BalumuniInvoice';
 import { InteractivePdfDocumentViewer } from './InteractivePdfDocumentViewer';
+import { getProductImageUrl } from '../../utils/productImages';
 import {
   FOURTEEN_OFFICIAL_MAKES,
   INDUSTRIAL_CATEGORIES,
@@ -527,6 +528,7 @@ export const PdfCatalogViewer = ({
 
           const normalized = {
             ...product,
+            _rowUid: `${catalogIdStr}-${category.name || 'cat'}-${subcategory.name || 'sub'}-${index}-${partNumber}`,
             partNumber,
             name,
             brand: brand || (activeBrand !== 'ALL' ? activeBrand : ''),
@@ -595,12 +597,15 @@ export const PdfCatalogViewer = ({
   // Auto-select best matched product whenever searching (even without spaces!) or when catalog/filter changes
   useEffect(() => {
     const activeSearchTerm = sheetSearch.trim() || productLocalSearch.trim();
-    const isSameProduct = (a, b) =>
-      a &&
-      b &&
-      a.partNumber === b.partNumber &&
-      String(a.catalogId || '') === String(b.catalogId || '') &&
-      String(a.dimensions || '') === String(b.dimensions || '');
+    const isSameProduct = (a, b) => {
+      if (!a || !b) return false;
+      if (a._rowUid && b._rowUid) return a._rowUid === b._rowUid;
+      return (
+        a.partNumber === b.partNumber &&
+        String(a.catalogId || '') === String(b.catalogId || '') &&
+        String(a.dimensions || '') === String(b.dimensions || '')
+      );
+    };
 
     if (activeSearchTerm && sheetFilteredProducts.length > 0) {
       const selectedStillInFiltered = selectedProduct && sheetFilteredProducts.some((p) => isSameProduct(p, selectedProduct));
@@ -632,12 +637,12 @@ export const PdfCatalogViewer = ({
     }
   }, [availableProducts, sheetFilteredProducts, sheetSearch, productLocalSearch]);
 
-  // When a product is clicked/selected from left list OR right-side master sheet:
+  // When a product is clicked/selected from the master sheet:
   const handleSelectProduct = (product) => {
     if (!product) return;
     setSelectedProduct(product);
     setSelectedProductQty(1);
-    showToast(`Selected ${product.partNumber} — loaded on the left side`);
+    showToast(`Selected ${product.partNumber} — loaded on the right side`);
   };
 
   // Switch view to show ALL products inside the selected product's PDF
@@ -1224,8 +1229,12 @@ export const PdfCatalogViewer = ({
       </section>
       )}
 
-      {/* MAIN PDF CATALOG DATA SHEET & INTERACTIVE VIEWER (Full Width) */}
-      <div className="w-full space-y-4">
+      {/* 2-COLUMN MAIN LAYOUT:
+          LEFT (7 cols): Master PDF Catalog Data Sheet / Canvas Viewer
+          RIGHT (5 cols): Active Selected Product Card + Add to Cart + Quotation */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT COLUMN (7 Cols): MASTER PDF CATALOG DATA SHEET & INTERACTIVE VIEWER */}
+        <div className="lg:col-span-7 space-y-4">
           
           {/* Main Card Container - Clean Professional Light Theme */}
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl overflow-hidden flex flex-col text-slate-900">
@@ -1333,7 +1342,7 @@ export const PdfCatalogViewer = ({
                 <div className="bg-blue-50/90 p-2.5 px-4 border-b border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <span className="font-extrabold text-blue-900 flex items-center gap-1.5">
                     <Eye className="w-4 h-4 text-amber-500 shrink-0" />
-                    <span>Click ANY row to load on Left Side or click &quot;+ Add&quot; to add to cart:</span>
+                    <span>Click ANY row to load on Right Side or click &quot;+ Add&quot; to add to cart:</span>
                   </span>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
                     {selectedCatalogId && (
@@ -1402,7 +1411,10 @@ export const PdfCatalogViewer = ({
                     ) : (
                       paginatedSheetProducts.map((p, idx) => {
                         const rowNum = (safeSheetPage - 1) * SHEET_PAGE_SIZE + idx + 1;
-                        const isSelected = selectedProduct?.partNumber === p.partNumber && String(selectedProduct?.catalogId || '') === String(p.catalogId || '');
+                        const isSelected = selectedProduct?._rowUid
+                          ? selectedProduct._rowUid === p._rowUid
+                          : selectedProduct?.partNumber === p.partNumber &&
+                            String(selectedProduct?.catalogId || '') === String(p.catalogId || '');
                         return (
                           <div
                             key={`sheet-card-${p.catalogId || 'cat'}-${p.partNumber}-${rowNum}`}
@@ -1515,10 +1527,11 @@ export const PdfCatalogViewer = ({
                       ) : (
                         paginatedSheetProducts.map((p, idx) => {
                           const rowNum = (safeSheetPage - 1) * SHEET_PAGE_SIZE + idx + 1;
-                          const isSelected =
-                            selectedProduct?.partNumber === p.partNumber &&
-                            String(selectedProduct?.catalogId || '') === String(p.catalogId || '') &&
-                            String(selectedProduct?.dimensions || '') === String(p.dimensions || '');
+                          const isSelected = selectedProduct?._rowUid
+                            ? selectedProduct._rowUid === p._rowUid
+                            : selectedProduct?.partNumber === p.partNumber &&
+                              String(selectedProduct?.catalogId || '') === String(p.catalogId || '') &&
+                              String(selectedProduct?.dimensions || '') === String(p.dimensions || '');
                           return (
                             <tr
                               key={`sheet-row-${p.catalogId || 'cat'}-${p.partNumber}-${rowNum}`}
@@ -1706,6 +1719,302 @@ export const PdfCatalogViewer = ({
             )}
           </div>
         </div>
+
+        {/* ========================================================
+            RIGHT COLUMN (5 Cols on lg):
+            ACTIVE SELECTED PRODUCT CARD + ADD TO CART + QUOTATION
+            ======================================================== */}
+        <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-24">
+          <div className="bg-white rounded-3xl border border-blue-200/90 shadow-xl overflow-hidden transition-all">
+            {/* Card Top Banner with Brand & Authenticity Tag */}
+            <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-4 text-white flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-lg uppercase tracking-wider shadow-xs shrink-0">
+                  {selectedProduct?.brand || (activeBrand !== 'ALL' ? activeBrand : 'Industrial')}
+                </span>
+                <span className="text-xs font-bold text-blue-100 truncate">
+                  {selectedProduct?.categoryName || 'Industrial Spares'}
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-300 bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-400/30 shrink-0">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <span>100% Genuine</span>
+              </span>
+            </div>
+
+            {selectedProduct ? (
+              <div className="p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+                  {/* Product Image */}
+                  <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-slate-50 border border-slate-200 p-2 flex items-center justify-center shrink-0 overflow-hidden shadow-xs relative group">
+                    <img
+                      src={getProductImageUrl(selectedProduct)}
+                      alt={selectedProduct?.name || 'Industrial Product'}
+                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                      onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = currentBrandRule?.image || FALLBACK_IMAGE;
+                      }}
+                    />
+                    {discountPct > 0 && (
+                      <span className="absolute bottom-1 right-1 bg-slate-900/80 text-amber-300 text-[9px] font-black px-1.5 py-0.5 rounded">
+                        {discountPct}% OFF
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Product Name, Part Number & Section */}
+                  <div className="flex-1 space-y-1.5 text-center sm:text-left min-w-0">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md inline-block break-all">
+                      Part #{selectedProduct.partNumber}
+                    </span>
+                    <h3 className="text-base sm:text-lg font-black text-navy leading-snug break-words">
+                      {selectedProduct.name}
+                    </h3>
+                    <p className="text-xs text-secondaryText leading-relaxed">
+                      {selectedProduct.section || selectedProduct.categoryName || 'Industrial Power Transmission Component'}
+                    </p>
+                    {(selectedProduct.specifications || selectedProduct.dimensions) && (
+                      <p className="text-[11px] font-mono text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 break-words">
+                        {selectedProduct.specifications || selectedProduct.dimensions}
+                      </p>
+                    )}
+                    <div className="pt-1 flex flex-wrap items-center gap-1.5 justify-center sm:justify-start">
+                      <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        ✓ In Stock - Dispatches in 24h
+                      </span>
+                      <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                        🚚 Standard Insured Shipping
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Real-Time B2B Wholesale Pricing Breakdown */}
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2.5">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="text-slate-500 font-medium">Official Admin List MRP (from PDF):</span>
+                    <span className="font-bold text-slate-800 line-through">
+                      {mrp > 0 ? formatCurrency(mrp) : 'POR'}
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-extrabold text-amber-700 flex items-center gap-1">
+                      <BadgePercent className="w-3.5 h-3.5" />
+                      Authorized Wholesale Discount ({discountPct}% OFF):
+                    </span>
+                    <span className="font-black text-amber-700">
+                      - {formatCurrency(discountAmount)}
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between items-center text-xs pt-1 border-t border-slate-200">
+                    <span className="text-slate-600 font-bold">Unit Net Wholesale Rate:</span>
+                    <span className="font-black text-slate-900 font-mono">
+                      {netWholesalePrice > 0 ? `${formatCurrency(netWholesalePrice)} / Unit` : 'On Request'}
+                    </span>
+                  </div>
+
+                  {/* Real-Time Multiplied Order Total on Quantity Change */}
+                  <div className="pt-2 border-t-2 border-dashed border-blue-200 flex justify-between items-baseline bg-blue-50/60 p-2.5 rounded-xl">
+                    <div>
+                      <span className="text-xs font-black uppercase tracking-wide text-blue-950 block">
+                        Total for {selectedProductQty} {selectedProductQty > 1 ? 'Units' : 'Unit'}:
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        Subtotal: {formatCurrency(lineSubtotal)} + 18% GST ({formatCurrency(lineTax)})
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xl sm:text-2xl font-black text-blue-900 font-mono">
+                        {formatCurrency(lineGrandTotal)}
+                      </span>
+                      <span className="text-[10px] text-emerald-700 block font-bold">
+                        (All Taxes &amp; Freight Included)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quantity Selector & Action Buttons */}
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between gap-3 bg-slate-100/80 p-2 rounded-2xl border border-slate-200">
+                    <span className="text-xs font-bold text-slate-700 pl-2">Order Quantity:</span>
+                    <div className="flex items-center gap-1 bg-white rounded-xl border border-slate-300 p-1 shadow-2xs">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProductQty((q) => Math.max(1, q - 1))}
+                        className="p-1 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-navy cursor-pointer transition-colors"
+                        title="Decrease quantity"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min="1"
+                        value={selectedProductQty}
+                        onChange={(e) => setSelectedProductQty(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        className="w-12 text-center text-xs font-black text-navy bg-transparent focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProductQty((q) => q + 1)}
+                        className="p-1 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-navy cursor-pointer transition-colors"
+                        title="Increase quantity"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleAddToCart(selectedProduct, selectedProductQty)}
+                      className="w-full py-3 px-4 rounded-xl bg-primary hover:bg-blue-700 text-white font-black text-xs transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <ShoppingBag className="w-4 h-4 text-amber-300" />
+                      <span>Add to Quotation Cart</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProductForQuote(selectedProduct);
+                        setOrderQuantity(selectedProductQty);
+                        setIsOrderModalOpen(true);
+                      }}
+                      className="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4 text-slate-950" />
+                      <span>Generate Quotation</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="p-8 text-center space-y-2 text-xs text-slate-500">
+                <Package className="w-8 h-8 text-slate-300 mx-auto" />
+                <p className="font-bold text-slate-700">No Product Selected</p>
+                <p>Click any product row in the table on the left to view its details, pricing, and order options here.</p>
+              </div>
+            )}
+          </div>
+
+          {/* STICKY QUOTATION CART SUMMARY (When items added) */}
+          {cartItems.length > 0 && (
+            <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 rounded-3xl p-4 sm:p-5 border border-amber-400/40 text-white shadow-2xl space-y-3 animate-fadeIn">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shadow-xs">
+                    <ShoppingBag className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                      Quotation Cart ({totalItemCount} {totalItemCount > 1 ? 'Units' : 'Unit'} • {cartItems.length} {cartItems.length > 1 ? 'Items' : 'Item'})
+                    </h4>
+                    <span className="text-xs text-amber-300 font-bold font-mono">
+                      Total: {formatCurrency(cartGrandTotal)} (incl. 18% GST)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={openCart}
+                    className="text-xs text-amber-300 hover:text-white font-bold bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                  >
+                    View Cart
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearCart}
+                    className="text-xs text-rose-400 hover:underline font-bold cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin">
+                {cartItems.map((item) => (
+                  <div
+                    key={item.partNumber}
+                    className="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/10 text-xs"
+                  >
+                    <div className="truncate mr-2 flex-1">
+                      <span className="font-extrabold text-amber-300">{item.partNumber}</span>
+                      <span className="text-slate-400 text-[11px] block truncate">{item.name}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="flex items-center gap-0.5 bg-white/10 rounded-lg p-0.5 border border-white/20">
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.partNumber, item.quantity - 1)}
+                          className="p-1 hover:bg-white/20 rounded text-slate-300 hover:text-white cursor-pointer"
+                          title="Decrease"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-6 text-center font-mono font-bold text-white text-[11px]">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.partNumber, item.quantity + 1)}
+                          className="p-1 hover:bg-white/20 rounded text-slate-300 hover:text-white cursor-pointer"
+                          title="Increase"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <span className="font-mono font-bold text-white min-w-[65px] text-right">
+                        {formatCurrency(item.amount)}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.partNumber)}
+                        className="text-slate-400 hover:text-rose-400 cursor-pointer"
+                        title="Remove item"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProductForQuote(null);
+                    setIsOrderModalOpen(true);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Generate Quotation</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={openCart}
+                  className="w-full py-2.5 rounded-xl bg-primary hover:bg-blue-700 text-white font-black text-xs transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>Open Cart Drawer</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* ========================================================
           MODAL: Generate Official Quotation

@@ -1,3 +1,5 @@
+import { getAssetUrl } from '../services/api';
+
 /**
  * Verified industrial assets and authentic local photo assets for bearings, belts, and banners.
  * All authentic photos from belts, bearings, and banner folders are seamlessly integrated.
@@ -139,7 +141,7 @@ export const getProductImageUrl = (productOrImage, optionalCategory = '') => {
     brand = productOrImage.brand || '';
   }
 
-  // 1. If image is an authentic local path, return immediately
+  // 1. If image is an explicit uploaded or authentic local path, return immediately
   if (
     currentImage &&
     (currentImage.startsWith('/belts/') ||
@@ -147,9 +149,12 @@ export const getProductImageUrl = (productOrImage, optionalCategory = '') => {
       currentImage.startsWith('/banners/') ||
       currentImage.startsWith('/bannerImages/') ||
       currentImage.startsWith('/uploads/') ||
-      currentImage.startsWith('data:image'))
+      currentImage.startsWith('data:image') ||
+      ((currentImage.startsWith('http://') || currentImage.startsWith('https://')) &&
+        !currentImage.includes('unsplash.com') &&
+        !currentImage.includes('cobrel.co.za')))
   ) {
-    return currentImage;
+    return getAssetUrl(currentImage) || currentImage;
   }
 
   const pNorm = (partNumber || '').trim().toLowerCase();

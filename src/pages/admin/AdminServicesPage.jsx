@@ -43,7 +43,11 @@ export const AdminServicesPage = () => {
   const initialForm = {
     name: '',
     category: '',
-    serviceType: 'general',
+    brand: 'General',
+    partNumber: '',
+    section: 'General',
+    serviceType: 'industrial',
+    mrp: '',
     basePrice: '',
     discountPrice: '',
     taxRate: 18,
@@ -51,7 +55,7 @@ export const AdminServicesPage = () => {
     shortDescription: '',
     fullDescription: '',
     mainImage: INDUSTRIAL_IMAGE_CATALOG.ballBearing,
-    isFeatured: false,
+    isFeatured: true,
     isActive: true,
     requiredFormFields: [],
     features: '',
@@ -67,7 +71,7 @@ export const AdminServicesPage = () => {
         all: 'true', // fetch all including inactive
         search: search.trim() || undefined,
         category: selectedCat || undefined,
-        limit: 50,
+        limit: 100,
       });
       if (res.success) {
         setServices(res.data || []);
@@ -85,7 +89,10 @@ export const AdminServicesPage = () => {
 
   const handleOpenCreateModal = () => {
     setEditingServiceId(null);
-    setFormData(initialForm);
+    setFormData({
+      ...initialForm,
+      category: categories?.[0]?._id || '',
+    });
     setIsModalOpen(true);
   };
 
@@ -94,7 +101,11 @@ export const AdminServicesPage = () => {
     setFormData({
       name: service.name,
       category: service.category?._id || service.category,
-      serviceType: service.serviceType || 'general',
+      brand: service.brand || 'General',
+      partNumber: service.partNumber || '',
+      section: service.section || 'General',
+      serviceType: service.serviceType || 'industrial',
+      mrp: service.mrp || service.basePrice || '',
       basePrice: service.basePrice,
       discountPrice: service.discountPrice || '',
       taxRate: service.taxRate || 18,
@@ -156,8 +167,9 @@ export const AdminServicesPage = () => {
     try {
       showToast('Uploading image...');
       const res = await adminService.uploadImage(data);
-      if (res.success && res.url) {
-        setFormData({ ...formData, mainImage: res.url });
+      const uploadedUrl = res.url || res.data?.url;
+      if (uploadedUrl) {
+        setFormData((prev) => ({ ...prev, mainImage: uploadedUrl }));
         showToast('Image uploaded successfully');
       }
     } catch (err) {
@@ -169,7 +181,7 @@ export const AdminServicesPage = () => {
   const handleSaveService = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.category || !formData.basePrice) {
-      showErrorAlert('Missing Information', 'Please provide service name, category, and base price.');
+      showErrorAlert('Missing Information', 'Please provide product name, category, and base price.');
       return;
     }
 
@@ -177,6 +189,7 @@ export const AdminServicesPage = () => {
     try {
       const payload = {
         ...formData,
+        mrp: Number(formData.mrp) || Number(formData.basePrice),
         basePrice: Number(formData.basePrice),
         discountPrice: Number(formData.discountPrice) || 0,
         taxRate: Number(formData.taxRate) || 18,
@@ -223,7 +236,21 @@ export const AdminServicesPage = () => {
     try {
       await adminService.updateService(service._id, { isActive: !service.isActive });
       fetchServices();
-      showToast(`Service ${!service.isActive ? 'activated' : 'deactivated'}`);
+      showToast(`Product ${!service.isActive ? 'activated' : 'deactivated'}`);
+    } catch (err) {
+      showErrorAlert('Error', err.message);
+    }
+  };
+
+  const handleToggleFeatured = async (service) => {
+    try {
+      await adminService.updateService(service._id, { isFeatured: !service.isFeatured });
+      fetchServices();
+      showToast(
+        !service.isFeatured
+          ? `${service.name} will now show on the Home Page!`
+          : `${service.name} removed from Home Page showcase.`
+      );
     } catch (err) {
       showErrorAlert('Error', err.message);
     }
@@ -361,13 +388,19 @@ export const AdminServicesPage = () => {
                     </td>
 
                     <td className="py-3 px-4 text-center">
-                      {s.isFeatured ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-yellow-700 bg-yellow-100 px-2 py-0.5 rounded-full">
-                          <Star className="w-3 h-3 fill-yellow-600" /> Yes
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-slate-400">No</span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFeatured(s)}
+                        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border cursor-pointer transition-smooth ${
+                          s.isFeatured
+                            ? 'text-yellow-800 bg-yellow-100 border-yellow-300'
+                            : 'text-slate-500 bg-slate-100 border-slate-200 hover:bg-slate-200'
+                        }`}
+                        title="Toggle Homepage Display"
+                      >
+                        <Star className={`w-3 h-3 ${s.isFeatured ? 'fill-yellow-600 text-yellow-600' : 'text-slate-400'}`} />
+                        <span>{s.isFeatured ? 'On Home' : 'Hidden'}</span>
+                      </button>
                     </td>
 
                     <td className="py-3 px-4 text-center">
@@ -431,12 +464,13 @@ export const AdminServicesPage = () => {
           {/* Basic Fields */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1">
-              <label className="font-semibold text-darkText">Service Name *</label>
+              <label className="font-semibold text-darkText">Product / Service Name *</label>
               <input
                 type="text"
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="e.g. SKF 6313 Deep Groove Bearing"
                 className="w-full px-3 py-2 border rounded-xl focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -456,6 +490,42 @@ export const AdminServicesPage = () => {
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          {/* Brand, Part Number & Section */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="space-y-1">
+              <label className="font-semibold text-darkText">Brand / Make</label>
+              <input
+                type="text"
+                value={formData.brand}
+                onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+                placeholder="e.g. Fenner, Diamond, SKF, Siemens"
+                className="w-full px-3 py-2 border rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-darkText">Part Number / Model</label>
+              <input
+                type="text"
+                value={formData.partNumber}
+                onChange={(e) => setFormData({ ...formData, partNumber: e.target.value })}
+                placeholder="e.g. 6313, 08B-1, SPC 2360"
+                className="w-full px-3 py-2 border rounded-xl font-mono"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-darkText">Product Section</label>
+              <input
+                type="text"
+                value={formData.section}
+                onChange={(e) => setFormData({ ...formData, section: e.target.value })}
+                placeholder="e.g. Bearing, Belt, Chain, Motor, Gearbox"
+                className="w-full px-3 py-2 border rounded-xl"
+              />
             </div>
           </div>
 
@@ -506,10 +576,15 @@ export const AdminServicesPage = () => {
           </div>
 
           {/* Image & Service Type */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs items-start">
             <div className="space-y-1">
-              <label className="font-semibold text-darkText">Main Image URL or Upload *</label>
-              <div className="flex gap-2">
+              <label className="font-semibold text-darkText">Product Image URL or Upload *</label>
+              <div className="flex gap-2 items-center">
+                <img
+                  src={getProductImageUrl({ mainImage: formData.mainImage, name: formData.name, brand: formData.brand })}
+                  alt="Preview"
+                  className="w-11 h-11 rounded-xl object-contain border border-slate-200 bg-slate-50 shrink-0"
+                />
                 <input
                   type="text"
                   required
@@ -517,8 +592,9 @@ export const AdminServicesPage = () => {
                   onChange={(e) => setFormData({ ...formData, mainImage: e.target.value })}
                   className="flex-1 px-3 py-2 border rounded-xl"
                 />
-                <label className="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer font-bold flex items-center gap-1">
+                <label className="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer font-bold flex items-center gap-1 shrink-0">
                   <Upload className="w-3.5 h-3.5" />
+                  <span>Upload</span>
                   <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
                 </label>
               </div>
@@ -692,7 +768,7 @@ export const AdminServicesPage = () => {
                 onChange={(e) => setFormData({ ...formData, isFeatured: e.target.checked })}
                 className="rounded text-primary focus:ring-primary h-4 w-4"
               />
-              <span>Featured on Homepage</span>
+              <span>Show on Home Page (Specific Products Section)</span>
             </label>
 
             <label className="flex items-center gap-2 cursor-pointer">

@@ -4,6 +4,7 @@ import {
   Menu,
   X,
   ChevronDown,
+  ChevronRight,
   User,
   LogOut,
   ShieldAlert,
@@ -12,7 +13,6 @@ import {
   Mail,
   FileSpreadsheet,
   LayoutDashboard,
-  ArrowRight,
   Ticket,
   TrainFront,
   ShoppingBag,
@@ -23,15 +23,59 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useCart } from '../../context/CartContext';
 import { getAssetUrl } from '../../services/api';
 
+const CATALOG_DROPDOWN_ITEMS = [
+  {
+    id: 'belt',
+    label: 'Belt',
+    to: '/services?brand=JK%20Fenner',
+  },
+  {
+    id: 'chains',
+    label: 'Chains',
+    to: '/services?brand=Diamond',
+  },
+  {
+    id: 'bearings',
+    label: 'Bearings',
+    choices: [
+      { label: 'NBC', to: '/services?brand=NBC' },
+      { label: 'SKF', to: '/services?brand=SKF' },
+      { label: 'FAG', to: '/services?brand=FAG' },
+      { label: 'Timken', to: '/services?brand=Timken' },
+      { label: 'NTN', to: '/services?brand=NTN' },
+    ],
+  },
+  {
+    id: 'motors',
+    label: 'Motors',
+    choices: [
+      { label: 'Siemens', to: '/services?brand=Siemens' },
+      { label: 'Crompton', to: '/services?brand=Crompton' },
+      { label: 'ABB', to: '/services?brand=ABB' },
+      { label: 'BBL (Bharat Bijlee)', to: '/services?brand=Bharat%20Bijlee' },
+    ],
+  },
+  {
+    id: 'gearbox',
+    label: 'Gearbox',
+    choices: [
+      { label: 'Shanthi', to: '/services?brand=Shanthi%20Gears' },
+      { label: 'Vignesh', to: '/services?brand=Vignesh%20Gears' },
+    ],
+  },
+];
+
 export const Navbar = () => {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
-  const { settings, categories } = useSite();
+  const { settings } = useSite();
   const { openCart, totalItemCount } = useCart();
   const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [activeCatalogGroup, setActiveCatalogGroup] = useState(null);
+  const [mobileCatalogGroup, setMobileCatalogGroup] = useState(null);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -262,12 +306,15 @@ export const Navbar = () => {
                   <span>{t('nav_about') || 'About Us'}</span>
                 </button>
 
-                {/* Products Catalog with Direct Link & Category Dropdown */}
+                {/* Products Catalog with 5-Category Brand Dropdown */}
                 <div
                   ref={categoryDropdownRef}
                   className="relative shrink-0 whitespace-nowrap"
                   onMouseEnter={() => setIsCategoryDropdownOpen(true)}
-                  onMouseLeave={() => setIsCategoryDropdownOpen(false)}
+                  onMouseLeave={() => {
+                    setIsCategoryDropdownOpen(false);
+                    setActiveCatalogGroup(null);
+                  }}
                 >
                   <div className="flex items-center">
                     <NavLink to="/services" className={navLinkClass}>
@@ -297,64 +344,78 @@ export const Navbar = () => {
                       className="absolute top-full left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-fadeIn whitespace-normal"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <Link
-                        to="/services"
-                        onClick={() => setIsCategoryDropdownOpen(false)}
-                        className="flex items-center justify-between px-3.5 py-2.5 text-xs font-bold text-primary hover:bg-blue-50 rounded-xl transition-colors"
-                      >
-                        <span>Explore Complete Catalog</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                      <div className="h-px bg-slate-100 my-1" />
-                      <div className="max-h-64 overflow-y-auto space-y-0.5">
-                        {(categories || []).length > 0 ? (
-                          categories.map((cat) => (
-                            <Link
-                              key={cat._id}
-                              to={`/services?category=${cat._id}`}
-                              onClick={() => setIsCategoryDropdownOpen(false)}
-                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl transition-colors"
+                      <div className="space-y-1">
+                        {CATALOG_DROPDOWN_ITEMS.map((item) => {
+                          if (item.to) {
+                            return (
+                              <Link
+                                key={item.id}
+                                to={item.to}
+                                onClick={() => {
+                                  setIsCategoryDropdownOpen(false);
+                                  setActiveCatalogGroup(null);
+                                }}
+                                onMouseEnter={() => setActiveCatalogGroup(null)}
+                                className="flex items-center justify-between w-full px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:text-primary hover:bg-blue-50 rounded-xl transition-colors"
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                                  <span>{item.label}</span>
+                                </span>
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                              </Link>
+                            );
+                          }
+
+                          const isGroupOpen = activeCatalogGroup === item.id;
+                          return (
+                            <div
+                              key={item.id}
+                              onMouseEnter={() => setActiveCatalogGroup(item.id)}
+                              className="rounded-xl overflow-hidden"
                             >
-                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                              <span className="truncate">{cat.name}</span>
-                            </Link>
-                          ))
-                        ) : (
-                          <>
-                            <Link
-                              to="/services?search=Bearing"
-                              onClick={() => setIsCategoryDropdownOpen(false)}
-                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                              <span>Bearings</span>
-                            </Link>
-                            <Link
-                              to="/services?search=Belt"
-                              onClick={() => setIsCategoryDropdownOpen(false)}
-                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                              <span>Belts &amp; Transmission</span>
-                            </Link>
-                            <Link
-                              to="/services?search=Motor"
-                              onClick={() => setIsCategoryDropdownOpen(false)}
-                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                              <span>Electric Motors</span>
-                            </Link>
-                            <Link
-                              to="/services?search=Gear"
-                              onClick={() => setIsCategoryDropdownOpen(false)}
-                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-xs font-medium text-slate-700 hover:text-primary hover:bg-slate-50 rounded-xl"
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                              <span>Gears &amp; Drives</span>
-                            </Link>
-                          </>
-                        )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveCatalogGroup((prev) => (prev === item.id ? null : item.id))
+                                }
+                                className={`flex items-center justify-between w-full px-3.5 py-2.5 text-xs font-bold rounded-xl transition-colors cursor-pointer ${
+                                  isGroupOpen
+                                    ? 'bg-blue-50 text-primary'
+                                    : 'text-slate-800 hover:text-primary hover:bg-slate-50'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                                  <span>{item.label}</span>
+                                </span>
+                                <ChevronDown
+                                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                    isGroupOpen ? 'rotate-180 text-primary' : 'text-slate-400'
+                                  }`}
+                                />
+                              </button>
+
+                              {isGroupOpen && (
+                                <div className="mt-1 mb-1.5 ml-4 pl-3 border-l-2 border-blue-200 space-y-0.5">
+                                  {item.choices.map((choice) => (
+                                    <Link
+                                      key={choice.label}
+                                      to={choice.to}
+                                      onClick={() => {
+                                        setIsCategoryDropdownOpen(false);
+                                        setActiveCatalogGroup(null);
+                                      }}
+                                      className="block px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-primary hover:bg-blue-50/70 rounded-lg transition-colors"
+                                    >
+                                      {choice.label}
+                                    </Link>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -561,9 +622,56 @@ export const Navbar = () => {
                 {t('nav_about') || 'About Us'}
               </button>
 
-              <NavLink to="/services" onClick={() => setIsMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                {t('nav_products') || 'Products Catalog'}
-              </NavLink>
+              <div className="space-y-1">
+                <NavLink to="/services" onClick={() => setIsMobileMenuOpen(false)} className={mobileNavLinkClass}>
+                  {t('nav_products') || 'Products Catalog'}
+                </NavLink>
+                <div className="pl-3 space-y-1">
+                  {CATALOG_DROPDOWN_ITEMS.map((item) =>
+                    item.to ? (
+                      <Link
+                        key={item.id}
+                        to={item.to}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="block px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-primary"
+                      >
+                        • {item.label}
+                      </Link>
+                    ) : (
+                      <div key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMobileCatalogGroup((prev) => (prev === item.id ? null : item.id))
+                          }
+                          className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-primary cursor-pointer"
+                        >
+                          <span>• {item.label}</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${
+                              mobileCatalogGroup === item.id ? 'rotate-180 text-primary' : ''
+                            }`}
+                          />
+                        </button>
+                        {mobileCatalogGroup === item.id && (
+                          <div className="pl-4 space-y-0.5 mt-0.5">
+                            {item.choices.map((choice) => (
+                              <Link
+                                key={choice.label}
+                                to={choice.to}
+                                onClick={() => setIsMobileMenuOpen(false)}
+                                className="block px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-blue-50 hover:text-primary"
+                              >
+                                {choice.label}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  )}
+                </div>
+              </div>
 
               <NavLink to="/mrp-pricing" onClick={() => setIsMobileMenuOpen(false)} className={mobileNavLinkClass}>
                 {t('nav_mrp_discounts') || 'MRP Discounts'}
